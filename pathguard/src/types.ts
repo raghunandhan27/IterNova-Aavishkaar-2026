@@ -92,6 +92,12 @@ export interface GeocodingResult {
   type?: string;
 }
 
+export interface NavigationPoint {
+  lat: number;
+  lng: number;
+  name: string;
+}
+
 export interface RouteOption {
   id: string;
   name: string;

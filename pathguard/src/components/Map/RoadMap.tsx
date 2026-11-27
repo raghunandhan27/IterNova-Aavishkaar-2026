@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
-import type { Incident, RouteOption } from '../../types';
+import type { Incident, RouteOption, NavigationPoint } from '../../types';
 import { Layers } from 'lucide-react';
 
 interface RoadMapProps {
@@ -10,6 +10,8 @@ interface RoadMapProps {
   routes: RouteOption[];
   onSelectIncident: (incident: Incident) => void;
   onMapClick?: (lat: number, lng: number) => void;
+  origin?: NavigationPoint | null;
+  destination?: NavigationPoint | null;
   activeRouteIndex?: number;
 }
 
@@ -20,6 +22,26 @@ function MapViewController({ center }: { center: [number, number] }) {
   useEffect(() => {
     map.flyTo(center, 13, { duration: 1.5 });
   }, [center, map]);
+  return null;
+}
+
+function MapRouteFitter({
+  routes,
+  destination,
+}: {
+  routes: RouteOption[];
+  destination?: NavigationPoint | null;
+}) {
+  const map = useMap();
+  useEffect(() => {
+    if (destination && routes.length > 0) {
+      const allPoints: [number, number][] = routes.flatMap((r) => r.coordinates);
+      if (allPoints.length > 1) {
+        const bounds = L.latLngBounds(allPoints);
+        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15, duration: 1.2 });
+      }
+    }
+  }, [routes, destination, map]);
   return null;
 }
 
@@ -88,12 +110,48 @@ function createCustomMarker(status: string, category: string, confidence: number
   });
 }
 
+function createStartMarker() {
+  const iconHtml = `
+    <div class="relative flex items-center justify-center">
+      <div class="absolute w-8 h-8 rounded-full bg-emerald-500 animate-ping opacity-40"></div>
+      <div class="relative w-8 h-8 rounded-full bg-emerald-600 border-2 border-white shadow-2xl flex items-center justify-center text-sm">
+        🚗
+      </div>
+    </div>
+  `;
+  return L.divIcon({
+    html: iconHtml,
+    className: 'custom-leaflet-marker',
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+}
+
+function createDestinationMarker() {
+  const iconHtml = `
+    <div class="relative flex items-center justify-center">
+      <div class="absolute w-10 h-10 rounded-full bg-red-500 animate-ping opacity-40"></div>
+      <div class="relative w-9 h-9 rounded-full bg-rose-600 border-2 border-white shadow-2xl flex items-center justify-center text-base">
+        🏁
+      </div>
+    </div>
+  `;
+  return L.divIcon({
+    html: iconHtml,
+    className: 'custom-leaflet-marker',
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+  });
+}
+
 export const RoadMap: React.FC<RoadMapProps> = ({
   center,
   incidents,
   routes,
   onSelectIncident,
   onMapClick,
+  origin,
+  destination,
 }) => {
   const [activeMapLayer, setActiveMapLayer] = useState<MapLayerType>('google_hybrid');
   const [isLayerMenuOpen, setIsLayerMenuOpen] = useState(false);
@@ -134,6 +192,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
         className="w-full h-full z-10"
       >
         <MapViewController center={center} />
+        <MapRouteFitter routes={routes} destination={destination} />
         <MapClickHandler onMapClick={onMapClick} />
 
         <TileLayer
@@ -155,7 +214,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
               pathOptions={{
                 color: isBlocked ? '#ef4444' : isRecommended ? '#10b981' : '#3b82f6',
                 weight: isRecommended ? 6 : 4,
-                opacity: isBlocked ? 0.65 : 0.9,
+                opacity: isBlocked ? 0.75 : 0.9,
                 dashArray: isBlocked ? '8, 8' : undefined,
               }}
             >
@@ -174,6 +233,30 @@ export const RoadMap: React.FC<RoadMapProps> = ({
             </Polyline>
           );
         })}
+
+        {/* Origin / Starting Point Marker */}
+        {origin && (
+          <Marker position={[origin.lat, origin.lng]} icon={createStartMarker()}>
+            <Popup>
+              <div className="p-1 min-w-[160px] text-gray-900 font-sans text-xs">
+                <span className="font-bold text-emerald-700">🚗 Starting Point</span>
+                <p className="text-gray-700 mt-0.5">{origin.name}</p>
+              </div>
+            </Popup>
+          </Marker>
+        )}
+
+        {/* Destination Marker */}
+        {destination && (
+          <Marker position={[destination.lat, destination.lng]} icon={createDestinationMarker()}>
+            <Popup>
+              <div className="p-1 min-w-[180px] text-gray-900 font-sans text-xs">
+                <span className="font-bold text-rose-700">🏁 Destination</span>
+                <p className="text-gray-800 font-medium mt-0.5">{destination.name}</p>
+              </div>
+            </Popup>
+          </Marker>
+        )}
 
         {/* Incident Markers */}
         {activeIncidents.map((incident) => (

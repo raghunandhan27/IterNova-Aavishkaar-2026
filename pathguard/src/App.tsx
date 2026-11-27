@@ -13,7 +13,7 @@ import { PrivacyShieldModal } from './components/Privacy/PrivacyShieldModal';
 import { useIncidents } from './hooks/useIncidents';
 import { useAuth } from './hooks/useAuth';
 import { calculateDynamicRoutes } from './lib/routing';
-import type { Incident } from './types';
+import type { Incident, NavigationPoint } from './types';
 
 export function App() {
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
@@ -23,6 +23,12 @@ export function App() {
   const [verifyingIncident, setVerifyingIncident] = useState<Incident | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number]>([12.9344, 77.6322]);
   const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [origin, setOrigin] = useState<NavigationPoint>({
+    lat: 12.9172,
+    lng: 77.6228,
+    name: 'Silk Board Junction (GPS Origin)',
+  });
+  const [destination, setDestination] = useState<NavigationPoint | null>(null);
 
   const {
     incidents,
@@ -42,7 +48,12 @@ export function App() {
   } = useAuth();
 
   // Dynamic routes based on active incidents and map location
-  const routes = calculateDynamicRoutes(incidents);
+  const routes = calculateDynamicRoutes(
+    incidents,
+    [origin.lat, origin.lng],
+    destination ? [destination.lat, destination.lng] : [12.9515, 77.6380],
+    destination ? destination.name : 'Indiranagar / Domlur Corridor'
+  );
   const activeHazardsCount = incidents.filter(
     (i) => i.status !== 'RESOLVED_EXPIRED' && i.status !== 'REJECTED_FALSE'
   ).length;
@@ -74,6 +85,14 @@ export function App() {
                   onMapLocationPicked={(lat, lng) => setSelectedLocation({ lat, lng })}
                   onOpenReportDrawer={() => setIsReportDrawerOpen(true)}
                   onSelectIncident={(incident) => setSelectedIncident(incident)}
+                  origin={origin}
+                  destination={destination}
+                  onSelectDestination={(dest) => {
+                    setDestination(dest);
+                    setMapCenter([dest.lat, dest.lng]);
+                  }}
+                  onClearDestination={() => setDestination(null)}
+                  onSetOrigin={setOrigin}
                 />
               }
             />

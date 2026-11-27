@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { Incident, RouteOption } from '../../types';
+import type { Incident, RouteOption, NavigationPoint } from '../../types';
 import { RoadMap } from '../Map/RoadMap';
 import { LocationSearchBar } from './LocationSearchBar';
 import { 
@@ -10,7 +10,9 @@ import {
   CornerUpRight, 
   ShieldAlert, 
   ChevronUp, 
-  ChevronDown 
+  ChevronDown,
+  X,
+  Navigation
 } from 'lucide-react';
 
 interface DriverViewProps {
@@ -21,6 +23,11 @@ interface DriverViewProps {
   onMapLocationPicked: (lat: number, lng: number) => void;
   mapCenter: [number, number];
   onCenterChange: (center: [number, number]) => void;
+  origin: NavigationPoint | null;
+  destination: NavigationPoint | null;
+  onSelectDestination: (dest: NavigationPoint) => void;
+  onClearDestination: () => void;
+  onSetOrigin: (orig: NavigationPoint) => void;
 }
 
 export const DriverView: React.FC<DriverViewProps> = ({
@@ -31,6 +38,11 @@ export const DriverView: React.FC<DriverViewProps> = ({
   onMapLocationPicked,
   mapCenter,
   onCenterChange,
+  origin,
+  destination,
+  onSelectDestination,
+  onClearDestination,
+  onSetOrigin,
 }) => {
   const [isLocating, setIsLocating] = useState(false);
   const [isNearbyOpen, setIsNearbyOpen] = useState(false);
@@ -44,7 +56,9 @@ export const DriverView: React.FC<DriverViewProps> = ({
   const speakWarning = () => {
     if ('speechSynthesis' in window) {
       const msg = new SpeechSynthesisUtterance(
-        'Attention driver. Koramangala 80ft underpass flooded 420mm. Recommended route diverted via Agara Elevated Bypass.'
+        blockedRoute
+          ? `Attention driver. Road hazard detected along direct corridor. Recommended safe bypass route is engaged.`
+          : `Route navigation active. Destination is ${recommendedRoute.distance_km} kilometers away. Travel time approximately ${recommendedRoute.estimated_time_mins} minutes.`
       );
       msg.rate = 1.0;
       window.speechSynthesis.speak(msg);
@@ -61,11 +75,11 @@ export const DriverView: React.FC<DriverViewProps> = ({
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
           onCenterChange([lat, lng]);
-          onMapLocationPicked(lat, lng);
+          onSetOrigin({ lat, lng, name: 'Your Current GPS Position' });
         },
         (err) => {
           setIsLocating(false);
-          alert('GPS permission was denied or unavailable. Using default corridor.');
+          alert('GPS permission was denied or unavailable. Using default origin corridor.');
           console.warn('Geolocation error:', err);
         },
         { timeout: 8000 }
@@ -80,24 +94,83 @@ export const DriverView: React.FC<DriverViewProps> = ({
         center={mapCenter}
         incidents={incidents}
         routes={routes}
+        origin={origin}
+        destination={destination}
         onSelectIncident={onSelectIncident}
-        onMapClick={(lat, lng) => onMapLocationPicked(lat, lng)}
+        onMapClick={(lat, lng) => {
+          onMapLocationPicked(lat, lng);
+          // Also set as destination if user clicks map directly
+          onSelectDestination({
+            lat,
+            lng,
+            name: `Destination (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+          });
+        }}
       />
 
       {/* Top Floating Bar: Location Search Bar */}
       <div className="absolute top-4 left-4 right-16 sm:left-6 sm:max-w-md z-20">
         <LocationSearchBar
-          onSelectLocation={(lat, lon) => {
+          onSelectLocation={(lat, lon, name) => {
             onCenterChange([lat, lon]);
-            onMapLocationPicked(lat, lon);
+            onSelectDestination({ lat, lng: lon, name });
           }}
           onUseCurrentLocation={handleUseCurrentLocation}
           isLocating={isLocating}
         />
       </div>
 
-      {/* Route-Aware Incident Alerts Banner (When journey is active) */}
-      {blockedRoute && (
+      {/* Active Destination Navigation Card */}
+      {destination && (
+        <div className="absolute top-20 left-4 right-4 sm:left-6 sm:max-w-md z-20 bg-gray-900/95 backdrop-blur-xl border border-blue-500/50 p-3 rounded-2xl shadow-2xl text-gray-200 text-xs animate-fadeIn">
+          <div className="flex items-center justify-between border-b border-gray-800 pb-2 mb-2">
+            <div className="flex items-center space-x-2">
+              <span className="text-base">🏁</span>
+              <div className="overflow-hidden">
+                <div className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">
+                  Active Route to Destination
+                </div>
+                <div className="text-xs font-bold text-white truncate max-w-[220px]">
+                  {destination.name}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={onClearDestination}
+              className="p-1 text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 rounded-lg transition"
+              title="Clear Route"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2 text-emerald-400 font-bold">
+              <Navigation className="w-3.5 h-3.5 animate-pulse" />
+              <span>{recommendedRoute.distance_km} km • ~{recommendedRoute.estimated_time_mins} mins</span>
+            </div>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                blockedRoute
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+              }`}
+            >
+              {blockedRoute ? '⚠️ Hazard Detour Engaged' : '✅ Clear Path'}
+            </span>
+          </div>
+
+          {blockedRoute && (
+            <div className="mt-2 pt-2 border-t border-gray-800/80 text-[11px] text-amber-300 flex items-center space-x-1.5">
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+              <span>Direct path obstructed. Safe green bypass route generated automatically.</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Route-Aware Incident Alerts Banner (When hazard detected along path) */}
+      {!destination && blockedRoute && (
         <div className="absolute top-20 left-4 right-4 sm:left-6 sm:max-w-md z-20 bg-red-950/90 backdrop-blur-xl border border-red-500/50 p-3 rounded-2xl shadow-2xl text-red-200 text-xs flex items-center justify-between animate-fadeIn">
           <div className="flex items-center space-x-2.5">
             <ShieldAlert className="w-5 h-5 text-red-400 animate-pulse flex-shrink-0" />
@@ -118,32 +191,34 @@ export const DriverView: React.FC<DriverViewProps> = ({
         </div>
       )}
 
-      {/* Dynamic Route Guidance Card (Below Search) */}
-      <div className="hidden sm:block absolute top-36 left-6 max-w-sm z-20 bg-gray-900/95 backdrop-blur-xl border border-gray-700/80 p-3.5 rounded-2xl shadow-2xl text-gray-200">
-        <div className="flex items-center justify-between border-b border-gray-800 pb-2 mb-2">
-          <div className="flex items-center space-x-2">
-            <div className="p-1.5 bg-emerald-500/20 text-emerald-400 rounded-lg">
-              <CornerUpRight className="w-4 h-4 animate-pulse" />
-            </div>
-            <div>
-              <div className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">
-                Recommended Corridors
+      {/* Dynamic Route Guidance Card (Below Search when no destination active) */}
+      {!destination && (
+        <div className="hidden sm:block absolute top-36 left-6 max-w-sm z-20 bg-gray-900/95 backdrop-blur-xl border border-gray-700/80 p-3.5 rounded-2xl shadow-2xl text-gray-200">
+          <div className="flex items-center justify-between border-b border-gray-800 pb-2 mb-2">
+            <div className="flex items-center space-x-2">
+              <div className="p-1.5 bg-emerald-500/20 text-emerald-400 rounded-lg">
+                <CornerUpRight className="w-4 h-4 animate-pulse" />
               </div>
-              <div className="text-xs font-bold text-white">
-                {recommendedRoute.name}
+              <div>
+                <div className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">
+                  Recommended Corridors
+                </div>
+                <div className="text-xs font-bold text-white">
+                  {recommendedRoute.name}
+                </div>
               </div>
             </div>
+            <span className="text-emerald-400 font-bold text-xs">
+              {recommendedRoute.distance_km} km • {recommendedRoute.estimated_time_mins}m
+            </span>
           </div>
-          <span className="text-emerald-400 font-bold text-xs">
-            {recommendedRoute.distance_km} km • {recommendedRoute.estimated_time_mins}m
-          </span>
-        </div>
 
-        <div className="flex items-center space-x-2 text-[11px] text-emerald-400">
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>Active dynamic rerouting engaged • Zero flood risk</span>
+          <div className="flex items-center space-x-2 text-[11px] text-emerald-400">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Active dynamic rerouting engaged • Zero flood risk</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Floating Action Buttons (Bottom Right) */}
       <div className="absolute bottom-6 right-6 z-20 flex items-center space-x-3">
