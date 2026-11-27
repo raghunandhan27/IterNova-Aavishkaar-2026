@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import type { Incident, RouteOption } from '../../types';
 import { RoadMap } from '../Map/RoadMap';
+import { LocationSearchBar } from './LocationSearchBar';
 import { 
   Volume2, 
-  VolumeX, 
   AlertTriangle, 
   Plus, 
   CheckCircle2, 
-  CornerUpRight 
+  CornerUpRight, 
+  ShieldAlert, 
+  ChevronUp, 
+  ChevronDown 
 } from 'lucide-react';
 
 interface DriverViewProps {
@@ -15,6 +18,9 @@ interface DriverViewProps {
   routes: RouteOption[];
   onOpenReportDrawer: () => void;
   onSelectIncident: (incident: Incident) => void;
+  onMapLocationPicked: (lat: number, lng: number) => void;
+  mapCenter: [number, number];
+  onCenterChange: (center: [number, number]) => void;
 }
 
 export const DriverView: React.FC<DriverViewProps> = ({
@@ -22,20 +28,48 @@ export const DriverView: React.FC<DriverViewProps> = ({
   routes,
   onOpenReportDrawer,
   onSelectIncident,
+  onMapLocationPicked,
+  mapCenter,
+  onCenterChange,
 }) => {
-  const [audioEnabled, setAudioEnabled] = useState(true);
+  const [isLocating, setIsLocating] = useState(false);
+  const [isNearbyOpen, setIsNearbyOpen] = useState(false);
 
   const recommendedRoute = routes.find((r) => r.is_recommended) || routes[0];
   const blockedRoute = routes.find((r) => r.risk_level === 'BLOCKED');
 
-  // Trigger synthetic speech warning when user clicks voice test
+  const activeIncidents = incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'EXPIRED');
+
+  // Speech Alert Voice Synthesis
   const speakWarning = () => {
     if ('speechSynthesis' in window) {
       const msg = new SpeechSynthesisUtterance(
-        'Attention driver. Koramangala underpass flooded 420mm. Recalculating route via Agara Elevated Bypass.'
+        'Attention driver. Koramangala 80ft underpass flooded 420mm. Recommended route diverted via Agara Elevated Bypass.'
       );
       msg.rate = 1.0;
       window.speechSynthesis.speak(msg);
+    }
+  };
+
+  // GPS Current Location Detection
+  const handleUseCurrentLocation = () => {
+    if ('geolocation' in navigator) {
+      setIsLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setIsLocating(false);
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          onCenterChange([lat, lng]);
+          onMapLocationPicked(lat, lng);
+        },
+        (err) => {
+          setIsLocating(false);
+          alert('GPS permission was denied or unavailable. Using default corridor.');
+          console.warn('Geolocation error:', err);
+        },
+        { timeout: 8000 }
+      );
     }
   };
 
@@ -43,92 +77,135 @@ export const DriverView: React.FC<DriverViewProps> = ({
     <div className="relative w-full h-[calc(100vh-140px)] rounded-2xl overflow-hidden border border-gray-800 shadow-2xl">
       {/* Background Interactive Map */}
       <RoadMap
+        center={mapCenter}
         incidents={incidents}
         routes={routes}
         onSelectIncident={onSelectIncident}
+        onMapClick={(lat, lng) => onMapLocationPicked(lat, lng)}
       />
 
-      {/* Driver Heads-Up Navigation Card (Top Floating Bar) */}
-      <div className="absolute top-4 left-4 right-4 sm:left-6 sm:max-w-md z-20 bg-gray-900/95 backdrop-blur-xl border border-gray-700/80 p-4 rounded-2xl shadow-2xl text-gray-200">
-        <div className="flex items-center justify-between border-b border-gray-800 pb-2.5 mb-2.5">
+      {/* Top Floating Bar: Location Search Bar */}
+      <div className="absolute top-4 left-4 right-16 sm:left-6 sm:max-w-md z-20">
+        <LocationSearchBar
+          onSelectLocation={(lat, lon) => {
+            onCenterChange([lat, lon]);
+            onMapLocationPicked(lat, lon);
+          }}
+          onUseCurrentLocation={handleUseCurrentLocation}
+          isLocating={isLocating}
+        />
+      </div>
+
+      {/* Route-Aware Incident Alerts Banner (When journey is active) */}
+      {blockedRoute && (
+        <div className="absolute top-20 left-4 right-4 sm:left-6 sm:max-w-md z-20 bg-red-950/90 backdrop-blur-xl border border-red-500/50 p-3 rounded-2xl shadow-2xl text-red-200 text-xs flex items-center justify-between animate-fadeIn">
+          <div className="flex items-center space-x-2.5">
+            <ShieldAlert className="w-5 h-5 text-red-400 animate-pulse flex-shrink-0" />
+            <div>
+              <div className="font-bold text-white">Hazard Detected Along Route</div>
+              <p className="text-[11px] text-red-300">
+                Direct corridor submerged. Rerouting via Agara Bypass (+1.7 km safe).
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={speakWarning}
+            className="p-1.5 bg-red-900/60 hover:bg-red-800 rounded-lg text-white flex-shrink-0 ml-2"
+            title="Hear Audio Alert"
+          >
+            <Volume2 className="w-4 h-4 text-red-300" />
+          </button>
+        </div>
+      )}
+
+      {/* Dynamic Route Guidance Card (Below Search) */}
+      <div className="hidden sm:block absolute top-36 left-6 max-w-sm z-20 bg-gray-900/95 backdrop-blur-xl border border-gray-700/80 p-3.5 rounded-2xl shadow-2xl text-gray-200">
+        <div className="flex items-center justify-between border-b border-gray-800 pb-2 mb-2">
           <div className="flex items-center space-x-2">
             <div className="p-1.5 bg-emerald-500/20 text-emerald-400 rounded-lg">
-              <CornerUpRight className="w-5 h-5 animate-pulse" />
+              <CornerUpRight className="w-4 h-4 animate-pulse" />
             </div>
             <div>
-              <div className="text-xs text-gray-400 font-medium">In 400m • Take Right Fork</div>
-              <div className="text-sm font-bold text-white tracking-tight">
+              <div className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">
+                Recommended Corridors
+              </div>
+              <div className="text-xs font-bold text-white">
                 {recommendedRoute.name}
               </div>
             </div>
           </div>
-
-          {/* Voice Alert Toggle */}
-          <button
-            onClick={() => {
-              setAudioEnabled(!audioEnabled);
-              if (!audioEnabled) speakWarning();
-            }}
-            title="Toggle Voice Alerts"
-            className="p-2 bg-gray-800 hover:bg-gray-700 rounded-xl text-gray-300 border border-gray-700 transition"
-          >
-            {audioEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <VolumeX className="w-4 h-4 text-gray-500" />
-            )}
-          </button>
+          <span className="text-emerald-400 font-bold text-xs">
+            {recommendedRoute.distance_km} km • {recommendedRoute.estimated_time_mins}m
+          </span>
         </div>
 
-        {/* Dynamic Route Safety Comparison */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="bg-emerald-950/40 border border-emerald-500/30 p-2.5 rounded-xl">
-            <span className="text-[10px] text-emerald-400 font-semibold uppercase block">
-              Safe Bypass Route
-            </span>
-            <div className="text-sm font-bold text-white mt-0.5">
-              {recommendedRoute.distance_km} km • {recommendedRoute.estimated_time_mins}m
-            </div>
-            <span className="text-[10px] text-emerald-300 flex items-center space-x-1 mt-1">
-              <CheckCircle2 className="w-3 h-3" />
-              <span>Zero Flood Risk</span>
-            </span>
-          </div>
-
-          <div className="bg-gray-800/80 border border-gray-700/80 p-2.5 rounded-xl opacity-80">
-            <span className="text-[10px] text-red-400 font-semibold uppercase block">
-              Direct Underpass
-            </span>
-            <div className="text-sm font-bold text-gray-300 mt-0.5">
-              {blockedRoute ? `${blockedRoute.distance_km} km • Severed` : '4.2 km • Normal'}
-            </div>
-            <span className="text-[10px] text-red-400 flex items-center space-x-1 mt-1">
-              <AlertTriangle className="w-3 h-3" />
-              <span>Avoided by System</span>
-            </span>
-          </div>
+        <div className="flex items-center space-x-2 text-[11px] text-emerald-400">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>Active dynamic rerouting engaged • Zero flood risk</span>
         </div>
       </div>
 
-      {/* Floating Driver Actions (Bottom) */}
-      <div className="absolute bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-20 flex items-center space-x-3">
-        {/* Fast Voice Warning Test */}
+      {/* Floating Action Buttons (Bottom Right) */}
+      <div className="absolute bottom-6 right-6 z-20 flex items-center space-x-3">
         <button
           onClick={speakWarning}
-          className="flex-1 sm:flex-initial flex items-center justify-center space-x-2 bg-gray-900/90 hover:bg-gray-800 text-gray-200 border border-gray-700 font-bold px-4 py-3.5 rounded-2xl shadow-xl transition backdrop-blur-md text-xs"
+          className="hidden sm:flex items-center space-x-2 bg-gray-900/90 hover:bg-gray-800 text-gray-200 border border-gray-700 font-bold px-3.5 py-3 rounded-2xl shadow-xl transition backdrop-blur-md text-xs"
         >
           <Volume2 className="w-4 h-4 text-cyan-400" />
-          <span>Test Voice Alert</span>
+          <span>Voice Alert</span>
         </button>
 
-        {/* Big Report Hazard FAB */}
         <button
           onClick={onOpenReportDrawer}
-          className="flex-1 sm:flex-initial flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-3.5 rounded-2xl shadow-2xl transition hover:scale-105 active:scale-95 border border-blue-400/40 text-sm"
+          className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-3.5 rounded-2xl shadow-2xl transition hover:scale-105 active:scale-95 border border-blue-400/40 text-xs sm:text-sm"
         >
           <Plus className="w-5 h-5" />
-          <span>Report Road Hazard</span>
+          <span>Report Hazard</span>
         </button>
+      </div>
+
+      {/* Bottom Compact Nearby Incidents Drawer */}
+      <div className="absolute bottom-6 left-4 sm:left-6 max-w-xs sm:max-w-sm z-20">
+        <div className="bg-gray-900/95 backdrop-blur-xl border border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
+          <button
+            onClick={() => setIsNearbyOpen(!isNearbyOpen)}
+            className="w-full p-2.5 flex items-center justify-between text-xs font-bold text-gray-200 hover:bg-gray-800 transition"
+          >
+            <div className="flex items-center space-x-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400" />
+              <span>Nearby Road Hazards ({activeIncidents.length})</span>
+            </div>
+            {isNearbyOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+          </button>
+
+          {isNearbyOpen && (
+            <div className="p-2 space-y-1.5 max-h-48 overflow-y-auto divide-y divide-gray-800/80">
+              {activeIncidents.map((inc) => (
+                <button
+                  key={inc.id}
+                  onClick={() => onSelectIncident(inc)}
+                  className="w-full text-left p-2 hover:bg-gray-800/60 rounded-xl transition flex items-start justify-between text-[11px]"
+                >
+                  <div>
+                    <div className="font-bold text-white truncate max-w-[180px]">{inc.title}</div>
+                    <div className="text-gray-400 text-[10px]">{inc.category} • Trust: {inc.confidence_score}%</div>
+                  </div>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                      inc.status === 'RESTRICTED'
+                        ? 'bg-red-500/20 text-red-400'
+                        : inc.status === 'CAUTION'
+                        ? 'bg-amber-500/20 text-amber-400'
+                        : 'bg-yellow-500/20 text-yellow-400'
+                    }`}
+                  >
+                    {inc.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

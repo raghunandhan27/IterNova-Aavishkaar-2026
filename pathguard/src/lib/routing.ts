@@ -1,56 +1,114 @@
 import type { Incident, RouteOption } from '../types';
 
 /**
- * Dynamic Risk-Weighted Routing Engine
- * Cost = Distance + (lambda * Risk) + (mu * Delay)
+ * Calculate distance in meters between two coordinates using the Haversine formula
  */
-export function calculateDynamicRoutes(incidents: Incident[]): RouteOption[] {
-  const criticalHazards = incidents.filter(
-    (inc) => inc.status === 'RESTRICTED' && inc.severity_level >= 4
-  );
+export function calculateDistanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const R = 6371e3; // Earth radius in meters
+  const phi1 = (lat1 * Math.PI) / 180;
+  const phi2 = (lat2 * Math.PI) / 180;
+  const deltaPhi = ((lat2 - lat1) * Math.PI) / 180;
+  const deltaLambda = ((lon2 - lon1) * Math.PI) / 180;
 
-  const hasFloodedUnderpass = criticalHazards.some(
-    (h) => h.category === 'WATERLOGGING' || h.category === 'ROAD_BLOCKAGE'
-  );
+  const a =
+    Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+    Math.cos(phi1) * Math.cos(phi2) * Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
-  // Route A: Direct Underpass Highway (Shortest: 4.2 km)
-  const routeACoordinates: [number, number][] = [
-    [12.9172, 77.6228], // Silk Board Junction
-    [12.9249, 77.6275], // St. John's Crossing
-    [12.9344, 77.6192], // Koramangala Underpass (Hazard Zone)
+  return R * c;
+}
+
+/**
+ * Detect all incidents lying within proximity (e.g. 400m) of a route path
+ */
+export function findIncidentsAlongRoute(
+  routeCoords: [number, number][],
+  incidents: Incident[],
+  proximityRadiusMeters: number = 400
+): Incident[] {
+  const activeHazards = incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'EXPIRED');
+
+  const affected: Incident[] = [];
+
+  for (const hazard of activeHazards) {
+    // Check if hazard is within proximity of ANY waypoint in the route path
+    const isNearRoute = routeCoords.some(([lat, lng]) => {
+      const dist = calculateDistanceMeters(lat, lng, hazard.latitude, hazard.longitude);
+      return dist <= proximityRadiusMeters;
+    });
+
+    if (isNearRoute) {
+      affected.push(hazard);
+    }
+  }
+
+  return affected;
+}
+
+/**
+ * Route Engine: Generates dynamic Route A (direct) vs Route B (bypass)
+ * evaluating real incidents along the path.
+ */
+export function calculateDynamicRoutes(
+  incidents: Incident[],
+  startCoords: [number, number] = [12.9172, 77.6228], // Silk Board
+  destCoords: [number, number] = [12.9515, 77.6380]   // Domlur / Indiranagar
+): RouteOption[] {
+  // Direct Highway Underpass Corridor (Vulnerable Route)
+  const routeACoords: [number, number][] = [
+    startCoords,
+    [12.9249, 77.6275], // St. John's Junction
+    [12.9344, 77.6192], // Koramangala Underpass (Flood Spot)
     [12.9430, 77.6225], // Sony World Signal
-    [12.9515, 77.6380], // Domlur / Intermediate Ring Road
+    destCoords,
   ];
 
-  // Route B: Elevated Flyover / Outer Bypass (Recommended: 5.9 km)
-  const routeBCoordinates: [number, number][] = [
-    [12.9172, 77.6228], // Silk Board Junction
-    [12.9195, 77.6410], // HSR Layout 27th Main
-    [12.9310, 77.6495], // Agara Flyover (Elevated Dry Corridor)
+  // Elevated Flyover / Outer Bypass Corridor (Safe Alternate)
+  const routeBCoords: [number, number][] = [
+    startCoords,
+    [12.9195, 77.6410], // HSR 27th Main
+    [12.9310, 77.6495], // Agara Flyover (Elevated)
     [12.9445, 77.6470], // Ejipura Elevated Bypass
-    [12.9515, 77.6380], // Domlur / Intermediate Ring Road
+    destCoords,
   ];
+
+  // Find incidents along each route
+  const hazardsOnRouteA = findIncidentsAlongRoute(routeACoords, incidents, 500);
+  const hazardsOnRouteB = findIncidentsAlongRoute(routeBCoords, incidents, 500);
+
+  const routeABlocked = hazardsOnRouteA.some(
+    (h) => h.status === 'RESTRICTED' && h.severity_level >= 3
+  );
 
   const routeA: RouteOption = {
     id: 'route-direct',
-    name: 'Direct Underpass Corridor',
+    name: 'Direct Underpass Highway',
     distance_km: 4.2,
-    estimated_time_mins: hasFloodedUnderpass ? 38 : 12,
-    risk_level: hasFloodedUnderpass ? 'BLOCKED' : 'MEDIUM',
-    is_recommended: !hasFloodedUnderpass,
+    estimated_time_mins: routeABlocked ? 42 : hazardsOnRouteA.length > 0 ? 25 : 12,
+    risk_level: routeABlocked ? 'BLOCKED' : hazardsOnRouteA.length > 0 ? 'HIGH' : 'LOW',
+    is_recommended: !routeABlocked && hazardsOnRouteA.length === 0,
     hazards_avoided: [],
-    coordinates: routeACoordinates,
+    hazards_along_route: hazardsOnRouteA,
+    coordinates: routeACoords,
   };
 
   const routeB: RouteOption = {
     id: 'route-bypass',
-    name: 'Elevated Agara Bypass (Safe)',
+    name: 'Elevated Agara Bypass Corridor',
     distance_km: 5.9,
     estimated_time_mins: 16,
-    risk_level: 'LOW',
-    is_recommended: hasFloodedUnderpass,
-    hazards_avoided: hasFloodedUnderpass ? ['450mm Waterlogged Underpass avoided'] : [],
-    coordinates: routeBCoordinates,
+    risk_level: hazardsOnRouteB.length > 0 ? 'MEDIUM' : 'LOW',
+    is_recommended: routeABlocked || hazardsOnRouteA.length > 0,
+    hazards_avoided: routeABlocked
+      ? ['Severed Underpass Flooding Avoided']
+      : hazardsOnRouteA.map((h) => `${h.category} at ${h.title}`),
+    hazards_along_route: hazardsOnRouteB,
+    coordinates: routeBCoords,
   };
 
   return [routeB, routeA];

@@ -16,6 +16,8 @@ export function App() {
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
+  const [mapCenter, setMapCenter] = useState<[number, number]>([12.9344, 77.6322]);
+  const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const {
     incidents,
@@ -32,14 +34,14 @@ export function App() {
     signOut,
   } = useAuth();
 
-  // Dynamic routes based on active incidents
+  // Dynamic routes based on active incidents and map location
   const routes = calculateDynamicRoutes(incidents);
-  const activeHazardsCount = incidents.filter((i) => i.status !== 'RESOLVED').length;
+  const activeHazardsCount = incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'EXPIRED').length;
 
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-gray-950 text-gray-100 flex flex-col font-sans">
-        {/* Top Header with Google Profile and 3 Portal Switchers */}
+        {/* Top Header with Portal Switcher & Google Profile */}
         <Navbar
           activeHazardsCount={activeHazardsCount}
           onResetDemo={resetDemoData}
@@ -50,13 +52,16 @@ export function App() {
         {/* Dynamic Route Viewports */}
         <main className="flex-1 p-3 max-w-7xl mx-auto w-full">
           <Routes>
-            {/* 1. Driver & Commuter Heads-Up Navigation PWA */}
+            {/* 1. Driver & Commuter Interactive Navigation PWA */}
             <Route
               path="/driver"
               element={
                 <DriverView
                   incidents={incidents}
                   routes={routes}
+                  mapCenter={mapCenter}
+                  onCenterChange={setMapCenter}
+                  onMapLocationPicked={(lat, lng) => setSelectedLocation({ lat, lng })}
                   onOpenReportDrawer={() => setIsReportDrawerOpen(true)}
                   onSelectIncident={(incident) => setSelectedIncident(incident)}
                 />
@@ -105,12 +110,14 @@ export function App() {
           onSwitchRole={switchRole}
         />
 
-        {/* Slide-Over Quick Hazard Reporting Drawer */}
+        {/* Slide-Over Quick Hazard Reporting Drawer with Photo Upload & GPS */}
         <ReportDrawer
           isOpen={isReportDrawerOpen}
           onClose={() => setIsReportDrawerOpen(false)}
+          selectedLocation={selectedLocation}
           onSubmit={(newReport) => {
             addIncident(newReport);
+            setSelectedLocation(null);
           }}
         />
       </div>

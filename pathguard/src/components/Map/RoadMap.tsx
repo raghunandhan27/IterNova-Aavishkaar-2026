@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import type { Incident, RouteOption } from '../../types';
-import { AlertCircle, CheckCircle, Navigation, Layers } from 'lucide-react';
+import { Layers } from 'lucide-react';
 
 interface RoadMapProps {
+  center: [number, number];
   incidents: Incident[];
   routes: RouteOption[];
   onSelectIncident: (incident: Incident) => void;
+  onMapClick?: (lat: number, lng: number) => void;
+  activeRouteIndex?: number;
 }
 
 type MapLayerType = 'google_hybrid' | 'google_roadmap' | 'google_terrain' | 'dark_matter';
@@ -15,9 +18,34 @@ type MapLayerType = 'google_hybrid' | 'google_roadmap' | 'google_terrain' | 'dar
 function MapViewController({ center }: { center: [number, number] }) {
   const map = useMap();
   useEffect(() => {
-    map.setView(center, 13);
+    map.flyTo(center, 13, { duration: 1.5 });
   }, [center, map]);
   return null;
+}
+
+function MapClickHandler({ onMapClick }: { onMapClick?: (lat: number, lng: number) => void }) {
+  useMapEvents({
+    click: (e) => {
+      if (onMapClick) {
+        onMapClick(e.latlng.lat, e.latlng.lng);
+      }
+    },
+  });
+  return null;
+}
+
+function getCategoryEmoji(category: string): string {
+  switch (category) {
+    case 'WATERLOGGING': return '🌊';
+    case 'ACCIDENT': return '💥';
+    case 'HEAVY_RAIN': return '🌧️';
+    case 'ROAD_BLOCKAGE': return '🚧';
+    case 'CONSTRUCTION': return '🏗️';
+    case 'FIRE': return '🔥';
+    case 'TRAFFIC': return '🚦';
+    case 'POTHOLE': return '🕳️';
+    default: return '⚠️';
+  }
 }
 
 function createCustomMarker(status: string, category: string, confidence: number) {
@@ -32,11 +60,13 @@ function createCustomMarker(status: string, category: string, confidence: number
     pulseClass = '';
   }
 
+  const emoji = getCategoryEmoji(category);
+
   const iconHtml = `
     <div class="relative flex items-center justify-center">
       <div class="absolute w-8 h-8 rounded-full ${pulseClass}" style="background-color: ${color}; opacity: 0.35;"></div>
       <div class="relative w-7 h-7 rounded-full shadow-lg flex items-center justify-center border-2 border-white text-xs font-bold" style="background-color: ${color}; color: #ffffff;">
-        ${category === 'WATERLOGGING' ? '🌊' : category === 'ACCIDENT' ? '💥' : '⚠️'}
+        ${emoji}
       </div>
       <div class="absolute -bottom-4 bg-gray-900 border border-gray-700 text-[10px] text-gray-200 px-1 py-0.2 rounded shadow">
         ${confidence}%
@@ -53,51 +83,52 @@ function createCustomMarker(status: string, category: string, confidence: number
 }
 
 export const RoadMap: React.FC<RoadMapProps> = ({
+  center,
   incidents,
   routes,
   onSelectIncident,
+  onMapClick,
 }) => {
-  const defaultCenter: [number, number] = [12.9344, 77.6322];
   const [activeMapLayer, setActiveMapLayer] = useState<MapLayerType>('google_hybrid');
   const [isLayerMenuOpen, setIsLayerMenuOpen] = useState(false);
 
-  const activeIncidents = incidents.filter((i) => i.status !== 'RESOLVED');
+  const activeIncidents = incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'EXPIRED');
 
-  // Google Maps and Dark Matter Tile Providers
   const mapTileUrls = {
     google_hybrid: {
       url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-      attribution: '&copy; Google Maps Satellite & Hybrid Imagery',
+      attribution: '&copy; Google Maps Satellite & Hybrid',
       name: 'Google Satellite Hybrid',
     },
     google_roadmap: {
       url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-      attribution: '&copy; Google Maps Standard Roadmap',
+      attribution: '&copy; Google Maps Street View',
       name: 'Google Roadmap',
     },
     google_terrain: {
       url: 'https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}',
-      attribution: '&copy; Google Maps Terrain & Elevation',
+      attribution: '&copy; Google Maps Terrain',
       name: 'Google Terrain',
     },
     dark_matter: {
       url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-      attribution: '&copy; CartoDB Dark Matter &copy; OpenStreetMap',
+      attribution: '&copy; CartoDB &copy; OpenStreetMap',
       name: 'Dark Matter (Night Ops)',
     },
   };
 
   return (
-    <div className="relative w-full h-[calc(100vh-140px)] rounded-xl overflow-hidden border border-gray-800 shadow-2xl">
+    <div className="relative w-full h-[calc(100vh-140px)] rounded-2xl overflow-hidden border border-gray-800 shadow-2xl">
       <MapContainer
-        center={defaultCenter}
+        center={center}
         zoom={13}
         scrollWheelZoom={true}
         className="w-full h-full z-10"
       >
-        <MapViewController center={defaultCenter} />
+        <MapViewController center={center} />
+        <MapClickHandler onMapClick={onMapClick} />
 
-        {/* Dynamic Tile Layer (Google Maps vs Dark Matter) */}
+        {/* Dynamic Tile Layer */}
         <TileLayer
           key={activeMapLayer}
           attribution={mapTileUrls[activeMapLayer].attribution}
@@ -105,7 +136,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
           maxZoom={20}
         />
 
-        {/* Dynamic Route Polylines */}
+        {/* Route Polylines */}
         {routes.map((route) => {
           const isBlocked = route.risk_level === 'BLOCKED';
           const isRecommended = route.is_recommended;
@@ -117,7 +148,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
               pathOptions={{
                 color: isBlocked ? '#ef4444' : isRecommended ? '#10b981' : '#3b82f6',
                 weight: isRecommended ? 6 : 4,
-                opacity: isBlocked ? 0.7 : 0.9,
+                opacity: isBlocked ? 0.65 : 0.9,
                 dashArray: isBlocked ? '8, 8' : undefined,
               }}
             >
@@ -125,25 +156,19 @@ export const RoadMap: React.FC<RoadMapProps> = ({
                 <div className="p-2 text-xs text-gray-900 font-sans">
                   <p className="font-bold">{route.name}</p>
                   <p>Distance: {route.distance_km} km</p>
-                  <p>Est. Time: {route.estimated_time_mins} mins</p>
-                  <span
-                    className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-semibold text-white ${
-                      isBlocked
-                        ? 'bg-red-600'
-                        : isRecommended
-                        ? 'bg-emerald-600'
-                        : 'bg-blue-600'
-                    }`}
-                  >
-                    {isBlocked ? 'ROUTE BLOCKED' : isRecommended ? 'RECOMMENDED ROUTE' : 'ALTERNATIVE'}
-                  </span>
+                  <p>Estimated Time: {route.estimated_time_mins} mins</p>
+                  {route.hazards_along_route.length > 0 && (
+                    <div className="mt-1 text-red-600 font-semibold">
+                      ⚠️ {route.hazards_along_route.length} hazards on this path
+                    </div>
+                  )}
                 </div>
               </Popup>
             </Polyline>
           );
         })}
 
-        {/* Hazard Markers */}
+        {/* Category-Specific Incident Markers */}
         {activeIncidents.map((incident) => (
           <Marker
             key={incident.id}
@@ -181,7 +206,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
                     onClick={() => onSelectIncident(incident)}
                     className="bg-blue-600 text-white px-2 py-1 rounded text-[10px] hover:bg-blue-700 font-medium"
                   >
-                    Verify / Details
+                    Details / Verify
                   </button>
                 </div>
               </div>
@@ -190,7 +215,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
         ))}
       </MapContainer>
 
-      {/* Google Map Layer Switcher Widget (Top Right) */}
+      {/* Google Map Layer Switcher (Top Right) */}
       <div className="absolute top-4 right-4 z-20">
         <div className="relative">
           <button
@@ -198,7 +223,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
             className="flex items-center space-x-1.5 bg-gray-900/90 hover:bg-gray-800 text-white px-3 py-2 rounded-xl border border-gray-700 shadow-xl backdrop-blur-md text-xs font-semibold transition"
           >
             <Layers className="w-4 h-4 text-cyan-400" />
-            <span>Map Layer: {mapTileUrls[activeMapLayer].name}</span>
+            <span className="hidden sm:inline">{mapTileUrls[activeMapLayer].name}</span>
           </button>
 
           {isLayerMenuOpen && (
@@ -210,61 +235,17 @@ export const RoadMap: React.FC<RoadMapProps> = ({
                     setActiveMapLayer(layerKey);
                     setIsLayerMenuOpen(false);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition flex items-center justify-between ${
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition ${
                     activeMapLayer === layerKey
                       ? 'bg-blue-600 text-white'
                       : 'text-gray-300 hover:bg-gray-800'
                   }`}
                 >
-                  <span>{mapTileUrls[layerKey].name}</span>
-                  {activeMapLayer === layerKey && <CheckCircle className="w-3.5 h-3.5" />}
+                  {mapTileUrls[layerKey].name}
                 </button>
               ))}
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Floating Route Status Card (Top Left) */}
-      <div className="absolute top-4 left-4 z-20 max-w-sm bg-gray-900/90 backdrop-blur-md p-3.5 rounded-xl border border-gray-700 shadow-xl text-xs">
-        <div className="flex items-center space-x-2 text-emerald-400 font-semibold mb-1">
-          <Navigation className="w-4 h-4" />
-          <span>Active Adaptive Navigation</span>
-        </div>
-        <p className="text-gray-300 font-medium">Silk Board Junction ➔ Indiranagar</p>
-
-        <div className="mt-2.5 space-y-2">
-          {routes.map((r) => (
-            <div
-              key={r.id}
-              className={`p-2 rounded-lg border ${
-                r.is_recommended
-                  ? 'bg-emerald-950/40 border-emerald-500/40'
-                  : r.risk_level === 'BLOCKED'
-                  ? 'bg-red-950/40 border-red-500/40 opacity-75'
-                  : 'bg-gray-800 border-gray-700'
-              }`}
-            >
-              <div className="flex items-center justify-between font-semibold">
-                <span className={r.is_recommended ? 'text-emerald-300' : 'text-gray-300'}>
-                  {r.name}
-                </span>
-                <span className="text-gray-400">{r.distance_km} km • {r.estimated_time_mins}m</span>
-              </div>
-              {r.hazards_avoided.length > 0 && (
-                <div className="flex items-center space-x-1 mt-1 text-[11px] text-emerald-400">
-                  <CheckCircle className="w-3.5 h-3.5" />
-                  <span>{r.hazards_avoided[0]}</span>
-                </div>
-              )}
-              {r.risk_level === 'BLOCKED' && (
-                <div className="flex items-center space-x-1 mt-1 text-[11px] text-red-400">
-                  <AlertCircle className="w-3.5 h-3.5" />
-                  <span>Flooded underpass avoided by routing engine</span>
-                </div>
-              )}
-            </div>
-          ))}
         </div>
       </div>
     </div>

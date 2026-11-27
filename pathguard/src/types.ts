@@ -4,13 +4,17 @@ export type IncidentCategory =
   | 'ROAD_BLOCKAGE' 
   | 'HEAVY_RAIN' 
   | 'CONSTRUCTION' 
-  | 'POTHOLE';
+  | 'FIRE' 
+  | 'TRAFFIC' 
+  | 'POTHOLE' 
+  | 'OTHER';
 
 export type IncidentStatus = 
   | 'UNVERIFIED' 
   | 'CAUTION' 
   | 'RESTRICTED' 
-  | 'RESOLVED';
+  | 'RESOLVED' 
+  | 'EXPIRED';
 
 export type UserRole = 'COMMUTER' | 'AUTHORITY' | 'DATACENTER';
 
@@ -30,8 +34,8 @@ export interface Incident {
   description: string;
   latitude: number;
   longitude: number;
-  severity_level: number;
-  confidence_score: number;
+  severity_level: number; // 1 to 5
+  confidence_score: number; // 0 to 100%
   status: IncidentStatus;
   confirmations_count: number;
   rejections_count: number;
@@ -39,6 +43,15 @@ export interface Incident {
   last_confirmed_at: string;
   photo_url?: string;
   reported_by?: string;
+  road_name?: string;
+}
+
+export interface GeocodingResult {
+  place_id: number;
+  display_name: string;
+  lat: string;
+  lon: string;
+  type?: string;
 }
 
 export interface RouteOption {
@@ -49,6 +62,7 @@ export interface RouteOption {
   risk_level: 'LOW' | 'MEDIUM' | 'HIGH' | 'BLOCKED';
   is_recommended: boolean;
   hazards_avoided: string[];
+  hazards_along_route: Incident[];
   coordinates: [number, number][];
 }
 
