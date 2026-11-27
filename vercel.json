@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd pathguard && npm run build",
+  "outputDirectory": "pathguard/dist",
+  "installCommand": "cd pathguard && npm install",
+  "framework": "vite"
+}
