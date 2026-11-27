@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/pathguard/index.html"
+      "destination": "/index.html"
     }
   ]
 }
