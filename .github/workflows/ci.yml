@@ -1,0 +1,30 @@
+name: PATHGUARD Continuous Integration (CI)
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: pathguard/package-lock.json
+
+      - name: Install Dependencies
+        working-directory: ./pathguard
+        run: npm ci
+
+      - name: TypeScript Strict Typecheck & Production Build
+        working-directory: ./pathguard
+        run: npm run build
