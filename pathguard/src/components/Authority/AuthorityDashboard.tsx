@@ -63,8 +63,8 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                 <th className="p-3.5">Category & Title</th>
                 <th className="p-3.5">Severity</th>
                 <th className="p-3.5">TrustGrid Confidence</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5">Votes</th>
+                <th className="p-3.5">Lifecycle Status</th>
+                <th className="p-3.5">Community Evidence</th>
                 <th className="p-3.5 text-right">Authority Actions</th>
               </tr>
             </thead>
@@ -92,10 +92,14 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                   <td className="p-3.5">
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        incident.status === 'RESTRICTED'
+                        incident.status === 'CONFIRMED'
                           ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                          : incident.status === 'CAUTION'
+                          : incident.status === 'PARTIALLY_CONFIRMED'
                           ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                          : incident.status === 'UNDER_VERIFICATION'
+                          ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                          : incident.status === 'REJECTED_FALSE'
+                          ? 'bg-rose-500/20 text-rose-400'
                           : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
                       }`}
                     >
@@ -105,20 +109,25 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                   <td className="p-3.5">
                     <span className="text-emerald-400 font-semibold">+{incident.confirmations_count}</span>
                     {' / '}
+                    <span className="text-amber-400">~{incident.partial_confirmations_count}</span>
+                    {' / '}
                     <span className="text-rose-400">-{incident.rejections_count}</span>
+                    {incident.duplicate_reports_count > 1 && (
+                      <span className="ml-1 text-[10px] text-purple-400">({incident.duplicate_reports_count} merged)</span>
+                    )}
                   </td>
                   <td className="p-3.5 text-right space-x-2">
                     <button
-                      onClick={() => onSetStatus(incident.id, 'RESTRICTED')}
+                      onClick={() => onSetStatus(incident.id, 'CONFIRMED')}
                       className="px-2.5 py-1.5 bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white rounded-lg border border-red-500/30 transition text-[11px] font-semibold"
                     >
-                      Restricted (Close)
+                      Restrict (Close)
                     </button>
                     <button
-                      onClick={() => onSetStatus(incident.id, 'RESOLVED')}
+                      onClick={() => onSetStatus(incident.id, 'RESOLVED_EXPIRED')}
                       className="px-2.5 py-1.5 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white rounded-lg border border-emerald-500/30 transition text-[11px] font-semibold"
                     >
-                      Clear Road
+                      Resolve / Clear
                     </button>
                   </td>
                 </tr>

@@ -69,14 +69,14 @@ export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
             <div className="flex items-center space-x-2 mt-0.5">
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${
-                  incident.status === 'RESTRICTED'
+                  incident.status === 'CONFIRMED'
                     ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                    : incident.status === 'CAUTION'
+                    : incident.status === 'PARTIALLY_CONFIRMED'
                     ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                     : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
                 }`}
               >
-                {incident.status === 'RESTRICTED' ? 'CONFIRMED RESTRICTION' : incident.status}
+                {incident.status === 'CONFIRMED' ? 'COMMUNITY CONFIRMED' : incident.status}
               </span>
               <span className="text-[11px] text-gray-400 flex items-center space-x-1">
                 <Clock className="w-3 h-3 text-gray-500" />

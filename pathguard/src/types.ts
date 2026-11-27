@@ -10,11 +10,13 @@ export type IncidentCategory =
   | 'OTHER';
 
 export type IncidentStatus = 
-  | 'UNVERIFIED' 
-  | 'CAUTION' 
-  | 'RESTRICTED' 
-  | 'RESOLVED' 
-  | 'EXPIRED';
+  | 'NEWLY_REPORTED'
+  | 'AWAITING_VERIFICATION'
+  | 'UNDER_VERIFICATION'
+  | 'CONFIRMED'
+  | 'PARTIALLY_CONFIRMED'
+  | 'REJECTED_FALSE'
+  | 'RESOLVED_EXPIRED';
 
 export type UserRole = 'COMMUTER' | 'AUTHORITY' | 'DATACENTER';
 
@@ -25,6 +27,17 @@ export interface UserProfile {
   avatar_url?: string;
   role: UserRole;
   reputation_points: number;
+}
+
+export interface VerificationResponse {
+  id: string;
+  incident_id: string;
+  user_id: string;
+  answer: 'YES_CONFIRMED' | 'NO_ROAD_CLEAR' | 'PARTIALLY_AFFECTED' | 'CANNOT_VERIFY';
+  passable: boolean;
+  distance_meters: number;
+  is_approaching: boolean;
+  timestamp: string;
 }
 
 export interface Incident {
@@ -39,11 +52,16 @@ export interface Incident {
   status: IncidentStatus;
   confirmations_count: number;
   rejections_count: number;
+  partial_confirmations_count: number;
+  duplicate_reports_count: number;
+  cluster_parent_id?: string;
   created_at: string;
   last_confirmed_at: string;
   photo_url?: string;
   reported_by?: string;
   road_name?: string;
+  precautionary_warning: boolean; // Urgent safety warning for fire/major accident
+  responses_log?: VerificationResponse[];
 }
 
 export interface GeocodingResult {
@@ -64,6 +82,16 @@ export interface RouteOption {
   hazards_avoided: string[];
   hazards_along_route: Incident[];
   coordinates: [number, number][];
+}
+
+export interface RerouteAlertData {
+  incident: Incident;
+  previousRouteName: string;
+  newRouteName: string;
+  previousTravelTimeMins: number;
+  newTravelTimeMins: number;
+  distanceDeltaKm: number;
+  reason: string;
 }
 
 export interface AuthorityAdvisory {

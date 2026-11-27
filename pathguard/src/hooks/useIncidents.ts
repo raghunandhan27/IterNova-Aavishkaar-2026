@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import type { Incident, IncidentCategory, IncidentStatus } from '../types';
+import type { Incident, IncidentCategory, IncidentStatus, RerouteAlertData } from '../types';
 import { INITIAL_DEMO_INCIDENTS } from '../data/mockIncidents';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { calculateTrustGridScore } from '../lib/trustgrid';
+import { evaluateIncidentTrustGrid } from '../lib/trustgrid';
+import { clusterIncidents } from '../lib/incidentClustering';
 
 export function useIncidents() {
   const [incidents, setIncidents] = useState<Incident[]>(() => {
@@ -10,27 +11,27 @@ export function useIncidents() {
     return saved ? JSON.parse(saved) : INITIAL_DEMO_INCIDENTS;
   });
 
-  // Sync with localStorage so demo state persists across browser reloads
+  const [activeRerouteAlert, setActiveRerouteAlert] = useState<RerouteAlertData | null>(null);
+
+  // Sync with localStorage
   useEffect(() => {
     localStorage.setItem('pathguard_incidents', JSON.stringify(incidents));
   }, [incidents]);
 
-  // Connect to Supabase Realtime if credentials exist
+  // Connect to Supabase Realtime if configured
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
 
-    // Initial fetch from Supabase
     supabase
       .from('incidents')
       .select('*')
-      .neq('status', 'RESOLVED')
+      .neq('status', 'RESOLVED_EXPIRED')
       .then(({ data, error }) => {
         if (!error && data && data.length > 0) {
           setIncidents(data as Incident[]);
         }
       });
 
-    // Realtime subscription
     const channel = supabase
       .channel('realtime:incidents')
       .on(
@@ -61,7 +62,7 @@ export function useIncidents() {
     };
   }, []);
 
-  // Action: Add new report
+  // Action: Add new report (with immediate deduplication & clustering)
   const addIncident = async (newReport: {
     category: IncidentCategory;
     title: string;
@@ -69,7 +70,10 @@ export function useIncidents() {
     latitude: number;
     longitude: number;
     severity_level: number;
+    photo_url?: string;
   }) => {
+    const isUrgent = (newReport.category === 'FIRE' || newReport.category === 'ACCIDENT') && newReport.severity_level >= 4;
+
     const freshIncident: Incident = {
       id: 'inc-' + Date.now(),
       category: newReport.category,
@@ -78,16 +82,36 @@ export function useIncidents() {
       latitude: newReport.latitude,
       longitude: newReport.longitude,
       severity_level: newReport.severity_level,
-      confidence_score: 28,
-      status: 'UNVERIFIED',
+      confidence_score: isUrgent ? 55 : 25,
+      status: isUrgent ? 'UNDER_VERIFICATION' : 'NEWLY_REPORTED',
       confirmations_count: 1,
       rejections_count: 0,
+      partial_confirmations_count: 0,
+      duplicate_reports_count: 1,
+      precautionary_warning: isUrgent,
       created_at: new Date().toISOString(),
       last_confirmed_at: new Date().toISOString(),
+      photo_url: newReport.photo_url,
       reported_by: 'You (Active Commuter)',
     };
 
-    setIncidents((prev) => [freshIncident, ...prev]);
+    setIncidents((prev) => {
+      const merged = clusterIncidents([freshIncident, ...prev]);
+      return merged;
+    });
+
+    // If urgent safety risk, immediately trigger reroute alert
+    if (isUrgent) {
+      setActiveRerouteAlert({
+        incident: freshIncident,
+        previousRouteName: 'Direct Highway Corridor',
+        newRouteName: 'Elevated Agara Bypass (Safe)',
+        previousTravelTimeMins: 42,
+        newTravelTimeMins: 16,
+        distanceDeltaKm: 1.7,
+        reason: 'Urgent Life-Safety Hazard (Fire/Major Collision)',
+      });
+    }
 
     if (isSupabaseConfigured && supabase) {
       await supabase.from('incidents').insert([freshIncident]);
@@ -96,43 +120,61 @@ export function useIncidents() {
     return freshIncident;
   };
 
-  // Action: Community Verification Vote (Confirm / Reject / Clear)
-  const voteIncident = async (
+  // Action: Multi-Choice Community Verification Response
+  const respondToVerification = async (
     incidentId: string,
-    voteType: 'CONFIRM' | 'REJECT' | 'CLEAR'
+    answer: 'YES_CONFIRMED' | 'NO_ROAD_CLEAR' | 'PARTIALLY_AFFECTED' | 'CANNOT_VERIFY'
   ) => {
+    if (answer === 'CANNOT_VERIFY') return;
+
     setIncidents((prev) =>
       prev.map((inc) => {
         if (inc.id !== incidentId) return inc;
 
-        if (voteType === 'CLEAR') {
-          return {
-            ...inc,
-            status: 'RESOLVED',
-            confidence_score: 0,
-          };
-        }
+        const newConfirms = inc.confirmations_count + (answer === 'YES_CONFIRMED' ? 1 : 0);
+        const newRejects = inc.rejections_count + (answer === 'NO_ROAD_CLEAR' ? 1 : 0);
+        const newPartials = inc.partial_confirmations_count + (answer === 'PARTIALLY_AFFECTED' ? 1 : 0);
+        const lastConfirmedAt = answer === 'YES_CONFIRMED' || answer === 'PARTIALLY_AFFECTED'
+          ? new Date().toISOString()
+          : inc.last_confirmed_at;
 
-        const newConfirms = inc.confirmations_count + (voteType === 'CONFIRM' ? 1 : 0);
-        const newRejects = inc.rejections_count + (voteType === 'REJECT' ? 1 : 0);
-        const lastConfirmedAt = voteType === 'CONFIRM' ? new Date().toISOString() : inc.last_confirmed_at;
-
-        const { score, status } = calculateTrustGridScore(
-          newConfirms,
-          newRejects,
-          100,
+        // Evaluate with 7-tier TrustGrid Engine
+        const evaluation = evaluateIncidentTrustGrid({
+          category: inc.category,
+          severityLevel: inc.severity_level,
+          confirmations: newConfirms,
+          rejections: newRejects,
+          partialConfirmations: newPartials,
+          duplicateReports: inc.duplicate_reports_count || 1,
+          verifierDistanceMeters: 80,
+          isApproaching: true,
           lastConfirmedAt,
-          0.75
-        );
+          reporterReputation: 0.8,
+        });
 
         const updated: Incident = {
           ...inc,
           confirmations_count: newConfirms,
           rejections_count: newRejects,
-          confidence_score: score,
-          status,
+          partial_confirmations_count: newPartials,
+          confidence_score: evaluation.score,
+          status: evaluation.status,
+          precautionary_warning: evaluation.precautionaryWarning,
           last_confirmed_at: lastConfirmedAt,
         };
+
+        // If the incident just became CONFIRMED, trigger automatic route recalculation alert
+        if (evaluation.shouldRecalculateRoutes && inc.status !== 'CONFIRMED') {
+          setActiveRerouteAlert({
+            incident: updated,
+            previousRouteName: 'Direct Highway Corridor',
+            newRouteName: 'Elevated Agara Bypass (Safe)',
+            previousTravelTimeMins: 42,
+            newTravelTimeMins: 16,
+            distanceDeltaKm: 1.7,
+            reason: evaluation.explanation,
+          });
+        }
 
         if (isSupabaseConfigured && supabase) {
           supabase
@@ -140,8 +182,9 @@ export function useIncidents() {
             .update({
               confirmations_count: newConfirms,
               rejections_count: newRejects,
-              confidence_score: score,
-              status,
+              partial_confirmations_count: newPartials,
+              confidence_score: evaluation.score,
+              status: evaluation.status,
               last_confirmed_at: lastConfirmedAt,
             })
             .eq('id', incidentId);
@@ -152,7 +195,7 @@ export function useIncidents() {
     );
   };
 
-  // Action: Authority Override (Direct Restriction / Resolution)
+  // Action: Authority Override Status
   const setAuthorityStatus = async (
     incidentId: string,
     newStatus: IncidentStatus
@@ -163,7 +206,7 @@ export function useIncidents() {
         const updated: Incident = {
           ...inc,
           status: newStatus,
-          confidence_score: newStatus === 'RESTRICTED' ? 99 : newStatus === 'RESOLVED' ? 0 : inc.confidence_score,
+          confidence_score: newStatus === 'CONFIRMED' ? 99 : newStatus === 'RESOLVED_EXPIRED' ? 0 : inc.confidence_score,
         };
         if (isSupabaseConfigured && supabase) {
           supabase
@@ -181,13 +224,16 @@ export function useIncidents() {
 
   const resetDemoData = () => {
     setIncidents(INITIAL_DEMO_INCIDENTS);
+    setActiveRerouteAlert(null);
     localStorage.setItem('pathguard_incidents', JSON.stringify(INITIAL_DEMO_INCIDENTS));
   };
 
   return {
     incidents,
+    activeRerouteAlert,
+    dismissRerouteAlert: () => setActiveRerouteAlert(null),
     addIncident,
-    voteIncident,
+    respondToVerification,
     setAuthorityStatus,
     resetDemoData,
   };

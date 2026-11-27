@@ -7,6 +7,8 @@ import { DataCenterView } from './components/DataCenter/DataCenterView';
 import { IncidentDetailsModal } from './components/Map/IncidentDetailsModal';
 import { ReportDrawer } from './components/Reporting/ReportDrawer';
 import { AuthModal } from './components/Auth/AuthModal';
+import { VerificationPromptModal } from './components/Verification/VerificationPromptModal';
+import { RerouteAlertModal } from './components/Driver/RerouteAlertModal';
 import { useIncidents } from './hooks/useIncidents';
 import { useAuth } from './hooks/useAuth';
 import { calculateDynamicRoutes } from './lib/routing';
@@ -16,13 +18,16 @@ export function App() {
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
+  const [verifyingIncident, setVerifyingIncident] = useState<Incident | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number]>([12.9344, 77.6322]);
   const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const {
     incidents,
+    activeRerouteAlert,
+    dismissRerouteAlert,
     addIncident,
-    voteIncident,
+    respondToVerification,
     setAuthorityStatus,
     resetDemoData,
   } = useIncidents();
@@ -36,7 +41,9 @@ export function App() {
 
   // Dynamic routes based on active incidents and map location
   const routes = calculateDynamicRoutes(incidents);
-  const activeHazardsCount = incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'EXPIRED').length;
+  const activeHazardsCount = incidents.filter(
+    (i) => i.status !== 'RESOLVED_EXPIRED' && i.status !== 'REJECTED_FALSE'
+  ).length;
 
   return (
     <BrowserRouter>
@@ -95,8 +102,37 @@ export function App() {
           incident={selectedIncident}
           onClose={() => setSelectedIncident(null)}
           onVote={(id, vote) => {
-            voteIncident(id, vote);
+            if (vote === 'CLEAR') {
+              respondToVerification(id, 'NO_ROAD_CLEAR');
+            } else if (vote === 'CONFIRM') {
+              respondToVerification(id, 'YES_CONFIRMED');
+            } else {
+              respondToVerification(id, 'CANNOT_VERIFY');
+            }
             setSelectedIncident(null);
+          }}
+        />
+
+        {/* In-App Approaching Community Verification Survey Modal */}
+        <VerificationPromptModal
+          incident={verifyingIncident}
+          onClose={() => setVerifyingIncident(null)}
+          onRespond={(id, answer) => {
+            respondToVerification(id, answer);
+            setVerifyingIncident(null);
+          }}
+        />
+
+        {/* Real-Time Automatic Route Recalculation Alert */}
+        <RerouteAlertModal
+          alertData={activeRerouteAlert}
+          onAccept={() => dismissRerouteAlert()}
+          onReviewDetails={() => {
+            if (activeRerouteAlert) {
+              setSelectedIncident(activeRerouteAlert.incident);
+              setMapCenter([activeRerouteAlert.incident.latitude, activeRerouteAlert.incident.longitude]);
+            }
+            dismissRerouteAlert();
           }}
         />
 

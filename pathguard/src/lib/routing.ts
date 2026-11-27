@@ -31,7 +31,7 @@ export function findIncidentsAlongRoute(
   incidents: Incident[],
   proximityRadiusMeters: number = 400
 ): Incident[] {
-  const activeHazards = incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'EXPIRED');
+  const activeHazards = incidents.filter((i) => i.status !== 'RESOLVED_EXPIRED');
 
   const affected: Incident[] = [];
 
@@ -82,7 +82,7 @@ export function calculateDynamicRoutes(
   const hazardsOnRouteB = findIncidentsAlongRoute(routeBCoords, incidents, 500);
 
   const routeABlocked = hazardsOnRouteA.some(
-    (h) => h.status === 'RESTRICTED' && h.severity_level >= 3
+    (h) => (h.status === 'CONFIRMED' && h.severity_level >= 3) || h.precautionary_warning
   );
 
   const routeA: RouteOption = {

@@ -37,7 +37,7 @@ export const DataCenterView: React.FC<DataCenterViewProps> = ({ incidents }) => 
         id: 'pkt-' + Math.random().toString(36).substring(7),
         time: new Date().toLocaleTimeString(),
         type: randomType,
-        payload: `node_id: koramangala_underpass | cost_weight: ${incidents.some(i => i.status === 'RESTRICTED') ? '99999.0' : '3.0'}`,
+        payload: `node_id: koramangala_underpass | cost_weight: ${incidents.some(i => i.status === 'CONFIRMED') ? '99999.0' : '3.0'}`,
         status: '200 OK',
       };
       setActivePackets((prev) => [newPacket, ...prev.slice(0, 9)]);
@@ -207,24 +207,24 @@ export const DataCenterView: React.FC<DataCenterViewProps> = ({ incidents }) => 
               </div>
 
               <div className={`p-2.5 rounded-xl border transition-all ${
-                incidents.some(i => i.status === 'RESTRICTED')
+                incidents.some(i => i.status === 'CONFIRMED')
                   ? 'bg-red-950/40 border-red-500/40'
                   : 'bg-gray-950/60 border-gray-800'
               } flex justify-between items-center`}>
                 <div>
                   <div className="font-bold text-gray-200">St. John's ➔ Koramangala Underpass</div>
                   <div className="text-[10px] text-gray-500">
-                    {incidents.some(i => i.status === 'RESTRICTED') 
+                    {incidents.some(i => i.status === 'CONFIRMED') 
                       ? '⚠️ HAZARD OVERRIDE: FLOODED 420mm' 
                       : 'Distance: 1.8 km | Normal Traffic'}
                   </div>
                 </div>
                 <span className={`font-bold px-2 py-1 rounded border ${
-                  incidents.some(i => i.status === 'RESTRICTED')
+                  incidents.some(i => i.status === 'CONFIRMED')
                     ? 'text-red-400 bg-red-900/50 border-red-500/50 animate-pulse'
                     : 'text-emerald-400 bg-emerald-950/40 border-emerald-500/30'
                 }`}>
-                  {incidents.some(i => i.status === 'RESTRICTED') ? 'Cost: 99999.0 (SEVERED)' : 'Cost: 3.0'}
+                  {incidents.some(i => i.status === 'CONFIRMED') ? 'Cost: 99999.0 (SEVERED)' : 'Cost: 3.0'}
                 </span>
               </div>
 
@@ -272,9 +272,9 @@ export const DataCenterView: React.FC<DataCenterViewProps> = ({ incidents }) => 
                   <div className="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden mb-2">
                     <div
                       className={`h-full ${
-                        incident.status === 'RESTRICTED'
+                        incident.status === 'CONFIRMED'
                           ? 'bg-red-500'
-                          : incident.status === 'CAUTION'
+                          : incident.status === 'PARTIALLY_CONFIRMED'
                           ? 'bg-amber-500'
                           : 'bg-yellow-500'
                       }`}

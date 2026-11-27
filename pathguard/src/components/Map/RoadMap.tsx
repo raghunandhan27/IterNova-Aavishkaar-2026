@@ -52,10 +52,16 @@ function createCustomMarker(status: string, category: string, confidence: number
   let color = '#f59e0b';
   let pulseClass = 'marker-pulse-yellow';
 
-  if (status === 'RESTRICTED') {
+  if (status === 'CONFIRMED') {
     color = '#ef4444';
     pulseClass = 'marker-pulse-red';
-  } else if (status === 'UNVERIFIED') {
+  } else if (status === 'PARTIALLY_CONFIRMED') {
+    color = '#f59e0b';
+    pulseClass = 'marker-pulse-yellow';
+  } else if (status === 'UNDER_VERIFICATION') {
+    color = '#3b82f6';
+    pulseClass = 'marker-pulse-yellow';
+  } else {
     color = '#eab308';
     pulseClass = '';
   }
@@ -68,7 +74,7 @@ function createCustomMarker(status: string, category: string, confidence: number
       <div class="relative w-7 h-7 rounded-full shadow-lg flex items-center justify-center border-2 border-white text-xs font-bold" style="background-color: ${color}; color: #ffffff;">
         ${emoji}
       </div>
-      <div class="absolute -bottom-4 bg-gray-900 border border-gray-700 text-[10px] text-gray-200 px-1 py-0.2 rounded shadow">
+      <div class="absolute -bottom-4 bg-gray-900 border border-gray-700 text-[10px] text-gray-200 px-1 py-0.2 rounded shadow font-mono">
         ${confidence}%
       </div>
     </div>
@@ -92,7 +98,9 @@ export const RoadMap: React.FC<RoadMapProps> = ({
   const [activeMapLayer, setActiveMapLayer] = useState<MapLayerType>('google_hybrid');
   const [isLayerMenuOpen, setIsLayerMenuOpen] = useState(false);
 
-  const activeIncidents = incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'EXPIRED');
+  const activeIncidents = incidents.filter(
+    (i) => i.status !== 'RESOLVED_EXPIRED' && i.status !== 'REJECTED_FALSE'
+  );
 
   const mapTileUrls = {
     google_hybrid: {
@@ -128,7 +136,6 @@ export const RoadMap: React.FC<RoadMapProps> = ({
         <MapViewController center={center} />
         <MapClickHandler onMapClick={onMapClick} />
 
-        {/* Dynamic Tile Layer */}
         <TileLayer
           key={activeMapLayer}
           attribution={mapTileUrls[activeMapLayer].attribution}
@@ -136,7 +143,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
           maxZoom={20}
         />
 
-        {/* Route Polylines */}
+        {/* Dynamic Route Polylines */}
         {routes.map((route) => {
           const isBlocked = route.risk_level === 'BLOCKED';
           const isRecommended = route.is_recommended;
@@ -159,7 +166,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
                   <p>Estimated Time: {route.estimated_time_mins} mins</p>
                   {route.hazards_along_route.length > 0 && (
                     <div className="mt-1 text-red-600 font-semibold">
-                      ⚠️ {route.hazards_along_route.length} hazards on this path
+                      ⚠️ {route.hazards_along_route.length} hazards affecting path
                     </div>
                   )}
                 </div>
@@ -168,7 +175,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
           );
         })}
 
-        {/* Category-Specific Incident Markers */}
+        {/* Incident Markers */}
         {activeIncidents.map((incident) => (
           <Marker
             key={incident.id}
@@ -188,9 +195,9 @@ export const RoadMap: React.FC<RoadMapProps> = ({
                   <span className="font-bold text-xs uppercase">{incident.category}</span>
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                      incident.status === 'RESTRICTED'
+                      incident.status === 'CONFIRMED'
                         ? 'bg-red-100 text-red-800'
-                        : incident.status === 'CAUTION'
+                        : incident.status === 'PARTIALLY_CONFIRMED'
                         ? 'bg-amber-100 text-amber-800'
                         : 'bg-yellow-100 text-yellow-800'
                     }`}
@@ -206,7 +213,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
                     onClick={() => onSelectIncident(incident)}
                     className="bg-blue-600 text-white px-2 py-1 rounded text-[10px] hover:bg-blue-700 font-medium"
                   >
-                    Details / Verify
+                    Verify Incident
                   </button>
                 </div>
               </div>
@@ -215,7 +222,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
         ))}
       </MapContainer>
 
-      {/* Google Map Layer Switcher (Top Right) */}
+      {/* Layer Switcher */}
       <div className="absolute top-4 right-4 z-20">
         <div className="relative">
           <button

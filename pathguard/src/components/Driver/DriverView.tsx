@@ -38,7 +38,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
   const recommendedRoute = routes.find((r) => r.is_recommended) || routes[0];
   const blockedRoute = routes.find((r) => r.risk_level === 'BLOCKED');
 
-  const activeIncidents = incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'EXPIRED');
+  const activeIncidents = incidents.filter((i) => i.status !== 'RESOLVED_EXPIRED');
 
   // Speech Alert Voice Synthesis
   const speakWarning = () => {
@@ -192,9 +192,9 @@ export const DriverView: React.FC<DriverViewProps> = ({
                   </div>
                   <span
                     className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                      inc.status === 'RESTRICTED'
+                      inc.status === 'CONFIRMED'
                         ? 'bg-red-500/20 text-red-400'
-                        : inc.status === 'CAUTION'
+                        : inc.status === 'PARTIALLY_CONFIRMED'
                         ? 'bg-amber-500/20 text-amber-400'
                         : 'bg-yellow-500/20 text-yellow-400'
                     }`}
