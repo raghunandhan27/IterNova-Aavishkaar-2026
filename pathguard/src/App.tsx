@@ -1,16 +1,16 @@
 import { useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
-import { RoadMap } from './components/Map/RoadMap';
+import { DriverView } from './components/Driver/DriverView';
+import { AuthorityDashboard } from './components/Authority/AuthorityDashboard';
+import { DataCenterView } from './components/DataCenter/DataCenterView';
 import { IncidentDetailsModal } from './components/Map/IncidentDetailsModal';
 import { ReportDrawer } from './components/Reporting/ReportDrawer';
-import { AuthorityDashboard } from './components/Authority/AuthorityDashboard';
 import { useIncidents } from './hooks/useIncidents';
 import { calculateDynamicRoutes } from './lib/routing';
 import type { Incident } from './types';
-import { Plus } from 'lucide-react';
 
 export function App() {
-  const [currentMode, setCurrentMode] = useState<'commuter' | 'authority'>('commuter');
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
 
@@ -27,63 +27,72 @@ export function App() {
   const activeHazardsCount = incidents.filter((i) => i.status !== 'RESOLVED').length;
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 flex flex-col font-sans">
-      {/* Top Header */}
-      <Navbar
-        currentMode={currentMode}
-        onModeChange={setCurrentMode}
-        activeHazardsCount={activeHazardsCount}
-        onResetDemo={resetDemoData}
-      />
+    <BrowserRouter>
+      <div className="min-h-screen bg-gray-950 text-gray-100 flex flex-col font-sans">
+        {/* Top Portal Switcher Header */}
+        <Navbar
+          activeHazardsCount={activeHazardsCount}
+          onResetDemo={resetDemoData}
+        />
 
-      {/* Main Viewport */}
-      <main className="flex-1 p-3 max-w-7xl mx-auto w-full">
-        {currentMode === 'commuter' ? (
-          <div className="relative">
-            {/* Live Leaflet Map with Real-Time Hazards & Adaptive Routes */}
-            <RoadMap
-              incidents={incidents}
-              routes={routes}
-              onSelectIncident={(incident) => setSelectedIncident(incident)}
+        {/* Dynamic Route Viewports */}
+        <main className="flex-1 p-3 max-w-7xl mx-auto w-full">
+          <Routes>
+            {/* 1. Driver & Commuter Heads-Up Navigation PWA */}
+            <Route
+              path="/driver"
+              element={
+                <DriverView
+                  incidents={incidents}
+                  routes={routes}
+                  onOpenReportDrawer={() => setIsReportDrawerOpen(true)}
+                  onSelectIncident={(incident) => setSelectedIncident(incident)}
+                />
+              }
             />
 
-            {/* Floating Action Button for Commuters to Report Hazards */}
-            <button
-              onClick={() => setIsReportDrawerOpen(true)}
-              className="absolute bottom-6 right-6 z-20 flex items-center space-x-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-3 rounded-2xl shadow-2xl transition hover:scale-105 active:scale-95 border border-blue-400/40"
-            >
-              <Plus className="w-5 h-5" />
-              <span>Report Hazard</span>
-            </button>
-          </div>
-        ) : (
-          /* Authority Console */
-          <AuthorityDashboard
-            incidents={incidents}
-            onSetStatus={setAuthorityStatus}
-          />
-        )}
-      </main>
+            {/* 2. Municipal Road Department & Traffic Police Command Portal */}
+            <Route
+              path="/authority"
+              element={
+                <AuthorityDashboard
+                  incidents={incidents}
+                  onSetStatus={setAuthorityStatus}
+                />
+              }
+            />
 
-      {/* Incident Verification Modal */}
-      <IncidentDetailsModal
-        incident={selectedIncident}
-        onClose={() => setSelectedIncident(null)}
-        onVote={(id, vote) => {
-          voteIncident(id, vote);
-          setSelectedIncident(null);
-        }}
-      />
+            {/* 3. Platform Data Center & Telemetry Operations Center (NOC) */}
+            <Route
+              path="/datacenter"
+              element={<DataCenterView incidents={incidents} />}
+            />
 
-      {/* Slide-Over Reporting Drawer */}
-      <ReportDrawer
-        isOpen={isReportDrawerOpen}
-        onClose={() => setIsReportDrawerOpen(false)}
-        onSubmit={(newReport) => {
-          addIncident(newReport);
-        }}
-      />
-    </div>
+            {/* Default Route redirects to Driver PWA */}
+            <Route path="*" element={<Navigate to="/driver" replace />} />
+          </Routes>
+        </main>
+
+        {/* Global Incident Verification Modal */}
+        <IncidentDetailsModal
+          incident={selectedIncident}
+          onClose={() => setSelectedIncident(null)}
+          onVote={(id, vote) => {
+            voteIncident(id, vote);
+            setSelectedIncident(null);
+          }}
+        />
+
+        {/* Slide-Over Quick Hazard Reporting Drawer */}
+        <ReportDrawer
+          isOpen={isReportDrawerOpen}
+          onClose={() => setIsReportDrawerOpen(false)}
+          onSubmit={(newReport) => {
+            addIncident(newReport);
+          }}
+        />
+      </div>
+    </BrowserRouter>
   );
 }
 
