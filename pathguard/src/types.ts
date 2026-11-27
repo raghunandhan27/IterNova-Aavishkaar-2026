@@ -12,6 +12,17 @@ export type IncidentStatus =
   | 'RESTRICTED' 
   | 'RESOLVED';
 
+export type UserRole = 'COMMUTER' | 'AUTHORITY' | 'DATACENTER';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  avatar_url?: string;
+  role: UserRole;
+  reputation_points: number;
+}
+
 export interface Incident {
   id: string;
   category: IncidentCategory;
@@ -19,8 +30,8 @@ export interface Incident {
   description: string;
   latitude: number;
   longitude: number;
-  severity_level: number; // 1 to 5
-  confidence_score: number; // 0 to 100%
+  severity_level: number;
+  confidence_score: number;
   status: IncidentStatus;
   confirmations_count: number;
   rejections_count: number;
@@ -28,13 +39,6 @@ export interface Incident {
   last_confirmed_at: string;
   photo_url?: string;
   reported_by?: string;
-}
-
-export interface VerificationVote {
-  incident_id: string;
-  vote_type: 'CONFIRM' | 'REJECT' | 'CLEAR';
-  verifier_lat?: number;
-  verifier_lng?: number;
 }
 
 export interface RouteOption {

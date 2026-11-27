@@ -1,15 +1,20 @@
 import React from 'react';
-import { Shield, Radio, RefreshCw, Award, Navigation, Building2, Terminal } from 'lucide-react';
+import { Shield, Radio, RefreshCw, Navigation, Building2, Terminal, User } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import type { UserProfile } from '../types';
 
 interface NavbarProps {
   activeHazardsCount: number;
   onResetDemo: () => void;
+  user: UserProfile | null;
+  onOpenAuthModal: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeHazardsCount,
   onResetDemo,
+  user,
+  onOpenAuthModal,
 }) => {
   const location = useLocation();
   const currentPath = location.pathname;
@@ -26,11 +31,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center space-x-2">
               <span className="text-xl font-bold tracking-tight text-white">PATHGUARD</span>
               <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs px-2 py-0.5 rounded-full font-medium">
-                Tri-Portal Network
+                Google Powered
               </span>
             </div>
             <p className="text-xs text-gray-400 hidden sm:block">
-              Decentralized Road Intelligence & Real-Time Orchestration
+              Decentralized Road Intelligence & Adaptive Routing
             </p>
           </div>
         </div>
@@ -40,22 +45,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center space-x-1.5">
             <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
             <span className="text-gray-300">Mesh Telemetry:</span>
-            <span className="text-emerald-400 font-semibold">Sub-50ms</span>
+            <span className="text-emerald-400 font-semibold">Live 24ms</span>
           </div>
           <div className="h-3 w-px bg-gray-700" />
           <div className="flex items-center space-x-1.5">
             <span className="text-gray-300">Active Hazards:</span>
             <span className="text-amber-400 font-bold">{activeHazardsCount}</span>
           </div>
-          <div className="h-3 w-px bg-gray-700" />
-          <div className="flex items-center space-x-1.5">
-            <Award className="w-3.5 h-3.5 text-blue-400" />
-            <span className="text-gray-300">Reputation Level:</span>
-            <span className="text-blue-400 font-semibold">Gold (880 pts)</span>
-          </div>
         </div>
 
-        {/* 3 Independent Portal Switchers */}
+        {/* 3 Independent Portal Switchers + Google Auth User Profile */}
         <div className="flex items-center space-x-2">
           <nav className="bg-gray-800 p-1 rounded-xl border border-gray-700 flex text-xs font-medium">
             <Link
@@ -94,6 +93,28 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Data Center</span>
             </Link>
           </nav>
+
+          {/* Google User Profile Button */}
+          <button
+            onClick={onOpenAuthModal}
+            className="flex items-center space-x-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded-xl transition text-xs font-semibold text-white shadow-sm"
+          >
+            {user ? (
+              <>
+                <img
+                  src={user.avatar_url || 'https://www.gstatic.com/images/branding/product/2x/avatar_square_blue_120dp.png'}
+                  alt={user.name}
+                  className="w-5 h-5 rounded-full object-cover border border-blue-400"
+                />
+                <span className="hidden sm:inline max-w-[100px] truncate">{user.name.split(' ')[0]}</span>
+              </>
+            ) : (
+              <>
+                <User className="w-4 h-4 text-gray-400" />
+                <span className="hidden sm:inline">Sign In</span>
+              </>
+            )}
+          </button>
 
           {/* Quick Demo Reset */}
           <button

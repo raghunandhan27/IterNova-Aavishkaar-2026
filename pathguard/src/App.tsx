@@ -6,12 +6,15 @@ import { AuthorityDashboard } from './components/Authority/AuthorityDashboard';
 import { DataCenterView } from './components/DataCenter/DataCenterView';
 import { IncidentDetailsModal } from './components/Map/IncidentDetailsModal';
 import { ReportDrawer } from './components/Reporting/ReportDrawer';
+import { AuthModal } from './components/Auth/AuthModal';
 import { useIncidents } from './hooks/useIncidents';
+import { useAuth } from './hooks/useAuth';
 import { calculateDynamicRoutes } from './lib/routing';
 import type { Incident } from './types';
 
 export function App() {
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
 
   const {
@@ -22,6 +25,13 @@ export function App() {
     resetDemoData,
   } = useIncidents();
 
+  const {
+    user,
+    signInWithGoogle,
+    switchRole,
+    signOut,
+  } = useAuth();
+
   // Dynamic routes based on active incidents
   const routes = calculateDynamicRoutes(incidents);
   const activeHazardsCount = incidents.filter((i) => i.status !== 'RESOLVED').length;
@@ -29,10 +39,12 @@ export function App() {
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-gray-950 text-gray-100 flex flex-col font-sans">
-        {/* Top Portal Switcher Header */}
+        {/* Top Header with Google Profile and 3 Portal Switchers */}
         <Navbar
           activeHazardsCount={activeHazardsCount}
           onResetDemo={resetDemoData}
+          user={user}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
         />
 
         {/* Dynamic Route Viewports */}
@@ -81,6 +93,16 @@ export function App() {
             voteIncident(id, vote);
             setSelectedIncident(null);
           }}
+        />
+
+        {/* Google Authentication & Role Management Modal */}
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          user={user}
+          onSignInWithGoogle={signInWithGoogle}
+          onSignOut={signOut}
+          onSwitchRole={switchRole}
         />
 
         {/* Slide-Over Quick Hazard Reporting Drawer */}

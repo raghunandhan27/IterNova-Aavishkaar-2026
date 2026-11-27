@@ -1,8 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { Incident, RouteOption } from '../../types';
-import { AlertCircle, CheckCircle, Navigation } from 'lucide-react';
+import { AlertCircle, CheckCircle, Navigation, Layers } from 'lucide-react';
 
 interface RoadMapProps {
   incidents: Incident[];
@@ -10,7 +10,8 @@ interface RoadMapProps {
   onSelectIncident: (incident: Incident) => void;
 }
 
-// Helper to center and adjust map view
+type MapLayerType = 'google_hybrid' | 'google_roadmap' | 'google_terrain' | 'dark_matter';
+
 function MapViewController({ center }: { center: [number, number] }) {
   const map = useMap();
   useEffect(() => {
@@ -19,16 +20,15 @@ function MapViewController({ center }: { center: [number, number] }) {
   return null;
 }
 
-// Generate dynamic SVG icon based on incident status and category
 function createCustomMarker(status: string, category: string, confidence: number) {
-  let color = '#f59e0b'; // Amber / Caution
+  let color = '#f59e0b';
   let pulseClass = 'marker-pulse-yellow';
 
   if (status === 'RESTRICTED') {
-    color = '#ef4444'; // Red / Blocked
+    color = '#ef4444';
     pulseClass = 'marker-pulse-red';
   } else if (status === 'UNVERIFIED') {
-    color = '#eab308'; // Yellow
+    color = '#eab308';
     pulseClass = '';
   }
 
@@ -58,8 +58,34 @@ export const RoadMap: React.FC<RoadMapProps> = ({
   onSelectIncident,
 }) => {
   const defaultCenter: [number, number] = [12.9344, 77.6322];
+  const [activeMapLayer, setActiveMapLayer] = useState<MapLayerType>('google_hybrid');
+  const [isLayerMenuOpen, setIsLayerMenuOpen] = useState(false);
 
   const activeIncidents = incidents.filter((i) => i.status !== 'RESOLVED');
+
+  // Google Maps and Dark Matter Tile Providers
+  const mapTileUrls = {
+    google_hybrid: {
+      url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+      attribution: '&copy; Google Maps Satellite & Hybrid Imagery',
+      name: 'Google Satellite Hybrid',
+    },
+    google_roadmap: {
+      url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+      attribution: '&copy; Google Maps Standard Roadmap',
+      name: 'Google Roadmap',
+    },
+    google_terrain: {
+      url: 'https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}',
+      attribution: '&copy; Google Maps Terrain & Elevation',
+      name: 'Google Terrain',
+    },
+    dark_matter: {
+      url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+      attribution: '&copy; CartoDB Dark Matter &copy; OpenStreetMap',
+      name: 'Dark Matter (Night Ops)',
+    },
+  };
 
   return (
     <div className="relative w-full h-[calc(100vh-140px)] rounded-xl overflow-hidden border border-gray-800 shadow-2xl">
@@ -71,10 +97,12 @@ export const RoadMap: React.FC<RoadMapProps> = ({
       >
         <MapViewController center={defaultCenter} />
 
-        {/* Dark Matter CartoDB Basemap */}
+        {/* Dynamic Tile Layer (Google Maps vs Dark Matter) */}
         <TileLayer
-          attribution='&copy; <a href="https://carto.com/">CARTO</a> &copy; OpenStreetMap'
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          key={activeMapLayer}
+          attribution={mapTileUrls[activeMapLayer].attribution}
+          url={mapTileUrls[activeMapLayer].url}
+          maxZoom={20}
         />
 
         {/* Dynamic Route Polylines */}
@@ -89,12 +117,12 @@ export const RoadMap: React.FC<RoadMapProps> = ({
               pathOptions={{
                 color: isBlocked ? '#ef4444' : isRecommended ? '#10b981' : '#3b82f6',
                 weight: isRecommended ? 6 : 4,
-                opacity: isBlocked ? 0.6 : 0.9,
+                opacity: isBlocked ? 0.7 : 0.9,
                 dashArray: isBlocked ? '8, 8' : undefined,
               }}
             >
               <Popup>
-                <div className="p-2 text-xs text-gray-900">
+                <div className="p-2 text-xs text-gray-900 font-sans">
                   <p className="font-bold">{route.name}</p>
                   <p>Distance: {route.distance_km} km</p>
                   <p>Est. Time: {route.estimated_time_mins} mins</p>
@@ -115,7 +143,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
           );
         })}
 
-        {/* Incident Markers */}
+        {/* Hazard Markers */}
         {activeIncidents.map((incident) => (
           <Marker
             key={incident.id}
@@ -130,7 +158,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
             }}
           >
             <Popup>
-              <div className="p-1 min-w-[200px] text-gray-900">
+              <div className="p-1 min-w-[200px] text-gray-900 font-sans">
                 <div className="flex items-center justify-between border-b pb-1 mb-1">
                   <span className="font-bold text-xs uppercase">{incident.category}</span>
                   <span
@@ -151,7 +179,7 @@ export const RoadMap: React.FC<RoadMapProps> = ({
                   <span>TrustGrid: <strong>{incident.confidence_score}%</strong></span>
                   <button
                     onClick={() => onSelectIncident(incident)}
-                    className="bg-blue-600 text-white px-2 py-1 rounded text-[10px] hover:bg-blue-700"
+                    className="bg-blue-600 text-white px-2 py-1 rounded text-[10px] hover:bg-blue-700 font-medium"
                   >
                     Verify / Details
                   </button>
@@ -162,7 +190,42 @@ export const RoadMap: React.FC<RoadMapProps> = ({
         ))}
       </MapContainer>
 
-      {/* Floating Route Status Card (Top-Left) */}
+      {/* Google Map Layer Switcher Widget (Top Right) */}
+      <div className="absolute top-4 right-4 z-20">
+        <div className="relative">
+          <button
+            onClick={() => setIsLayerMenuOpen(!isLayerMenuOpen)}
+            className="flex items-center space-x-1.5 bg-gray-900/90 hover:bg-gray-800 text-white px-3 py-2 rounded-xl border border-gray-700 shadow-xl backdrop-blur-md text-xs font-semibold transition"
+          >
+            <Layers className="w-4 h-4 text-cyan-400" />
+            <span>Map Layer: {mapTileUrls[activeMapLayer].name}</span>
+          </button>
+
+          {isLayerMenuOpen && (
+            <div className="absolute right-0 mt-2 w-56 bg-gray-900/95 border border-gray-700 rounded-xl shadow-2xl p-1.5 space-y-1 backdrop-blur-xl">
+              {(Object.keys(mapTileUrls) as MapLayerType[]).map((layerKey) => (
+                <button
+                  key={layerKey}
+                  onClick={() => {
+                    setActiveMapLayer(layerKey);
+                    setIsLayerMenuOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition flex items-center justify-between ${
+                    activeMapLayer === layerKey
+                      ? 'bg-blue-600 text-white'
+                      : 'text-gray-300 hover:bg-gray-800'
+                  }`}
+                >
+                  <span>{mapTileUrls[layerKey].name}</span>
+                  {activeMapLayer === layerKey && <CheckCircle className="w-3.5 h-3.5" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Floating Route Status Card (Top Left) */}
       <div className="absolute top-4 left-4 z-20 max-w-sm bg-gray-900/90 backdrop-blur-md p-3.5 rounded-xl border border-gray-700 shadow-xl text-xs">
         <div className="flex items-center space-x-2 text-emerald-400 font-semibold mb-1">
           <Navigation className="w-4 h-4" />
