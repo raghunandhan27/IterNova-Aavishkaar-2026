@@ -32,12 +32,32 @@ export interface UserProfile {
 export interface VerificationResponse {
   id: string;
   incident_id: string;
-  user_id: string;
+  user_id?: string;
+  ephemeral_token: string; // Anonymous temporary session hash (rotated every 24h)
   answer: 'YES_CONFIRMED' | 'NO_ROAD_CLEAR' | 'PARTIALLY_AFFECTED' | 'CANNOT_VERIFY';
   passable: boolean;
   distance_meters: number;
   is_approaching: boolean;
+  is_passenger_confirmed: boolean; // Driver safety check
   timestamp: string;
+}
+
+export interface PrivacySettings {
+  coarseLocationOnly: boolean; // Snap GPS to ~110m road grid
+  drivingSafeMode: boolean; // Mute non-critical prompts while driving
+  muteVerificationPrompts: boolean;
+  incognitoRouting: boolean; // Do not store search history or routes
+  shareAnonymousTelemetry: boolean;
+}
+
+export interface AggregatedVerificationSummary {
+  confirmationsCount: number;
+  rejectionsCount: number;
+  partialCount: number;
+  cannotVerifyCount: number;
+  totalVoters: number;
+  ephemeralSessionsCount: number;
+  antiSybilPassed: boolean;
 }
 
 export interface Incident {

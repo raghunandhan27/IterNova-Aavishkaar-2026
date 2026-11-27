@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Radio, RefreshCw, Navigation, Building2, Terminal, User } from 'lucide-react';
+import { Shield, Radio, RefreshCw, Navigation, Building2, Terminal, User, ShieldCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import type { UserProfile } from '../types';
 
@@ -8,6 +8,7 @@ interface NavbarProps {
   onResetDemo: () => void;
   user: UserProfile | null;
   onOpenAuthModal: () => void;
+  onOpenPrivacyModal: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -15,6 +16,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onResetDemo,
   user,
   onOpenAuthModal,
+  onOpenPrivacyModal,
 }) => {
   const location = useLocation();
   const currentPath = location.pathname;
@@ -93,6 +95,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Data Center</span>
             </Link>
           </nav>
+
+          {/* Privacy & Data Protection Shield Button */}
+          <button
+            onClick={onOpenPrivacyModal}
+            className="flex items-center space-x-1.5 bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-500/40 px-2.5 py-1.5 rounded-xl transition text-xs font-semibold text-emerald-300 shadow-sm"
+            title="Passenger Privacy & Data Protection Shield"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden md:inline">Privacy Shield</span>
+          </button>
 
           {/* Google User Profile Button */}
           <button

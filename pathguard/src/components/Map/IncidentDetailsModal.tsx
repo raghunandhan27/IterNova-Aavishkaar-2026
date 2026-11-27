@@ -4,8 +4,10 @@ import {
   X, 
   ThumbsUp, 
   CheckCircle2, 
-  ShieldCheck, 
-  Clock 
+  Clock,
+  Users,
+  Lock,
+  Ban
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -50,6 +52,13 @@ export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
       default: return '⚠️';
     }
   };
+
+  // Derive aggregated passenger feedback counts
+  const confirms = incident.confirmations_count;
+  const clears = incident.rejections_count;
+  const partials = incident.partial_confirmations_count || 0;
+  const cannotVerify = Math.max(0, (incident.duplicate_reports_count || 1) - 1);
+  const totalFeedback = confirms + clears + partials + cannotVerify;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -98,43 +107,49 @@ export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
           {incident.description}
         </p>
 
-        {/* TrustGrid Reliability Scorecard */}
-        <div className="mt-3.5 bg-blue-950/30 border border-blue-500/20 rounded-xl p-3">
-          <div className="flex justify-between items-center mb-1.5">
-            <div className="flex items-center space-x-1.5 text-xs text-blue-300 font-semibold">
-              <ShieldCheck className="w-4 h-4 text-blue-400" />
-              <span>TrustGrid Credibility Score</span>
+        {/* Section 10.C: Anonymous Aggregated Verification Results */}
+        <div className="mt-3.5 bg-gray-800/80 border border-gray-700/80 rounded-xl p-3">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-1.5 text-xs text-emerald-400 font-semibold">
+              <Users className="w-4 h-4" />
+              <span>Aggregated Community Feedback</span>
             </div>
-            <span className="text-base font-extrabold text-blue-400">{incident.confidence_score}%</span>
+            <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">
+              {totalFeedback} Commuter Votes
+            </span>
           </div>
 
-          <div className="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-500 ${
-                incident.confidence_score >= 70
-                  ? 'bg-red-500'
-                  : incident.confidence_score >= 35
-                  ? 'bg-amber-500'
-                  : 'bg-yellow-500'
-              }`}
-              style={{ width: `${incident.confidence_score}%` }}
-            />
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="bg-gray-900/80 p-2 rounded-lg border border-gray-700/60">
+              <div className="text-emerald-400 font-bold text-sm">+{confirms}</div>
+              <div className="text-[10px] text-gray-400">Confirmed Hazard</div>
+            </div>
+            <div className="bg-gray-900/80 p-2 rounded-lg border border-gray-700/60">
+              <div className="text-rose-400 font-bold text-sm">-{clears}</div>
+              <div className="text-[10px] text-gray-400">Reported Clear</div>
+            </div>
+            {partials > 0 && (
+              <div className="bg-gray-900/80 p-2 rounded-lg border border-gray-700/60">
+                <div className="text-amber-400 font-bold text-sm">~{partials}</div>
+                <div className="text-[10px] text-gray-400">Partially Affected</div>
+              </div>
+            )}
+            <div className="bg-gray-900/80 p-2 rounded-lg border border-gray-700/60">
+              <div className="text-cyan-400 font-bold text-sm">{incident.confidence_score}%</div>
+              <div className="text-[10px] text-gray-400">TrustGrid Score</div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 mt-2.5 text-[11px] text-gray-400">
-            <div>
-              Still Happening: <strong className="text-emerald-400">+{incident.confirmations_count}</strong>
-            </div>
-            <div>
-              Disputed: <strong className="text-rose-400">-{incident.rejections_count}</strong>
-            </div>
+          <div className="mt-2.5 flex items-center space-x-1.5 text-[10px] text-gray-400 border-t border-gray-700/60 pt-2">
+            <Lock className="w-3 h-3 text-emerald-400" />
+            <span>Privacy Guard: All votes aggregated anonymously. Zero identities or routes stored.</span>
           </div>
         </div>
 
         {/* Driver Verification Buttons */}
         <div className="mt-4 space-y-2">
           <p className="text-[11px] text-gray-400 text-center font-medium">
-            Are you near this road? Help other drivers verify:
+            Are you travelling through this road? Submit anonymous verification:
           </p>
 
           <div className="grid grid-cols-2 gap-2">
@@ -149,6 +164,7 @@ export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
               onClick={() => onVote(incident.id, 'REJECT')}
               className="flex items-center justify-center space-x-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold py-2.5 rounded-xl border border-gray-700 transition text-xs"
             >
+              <Ban className="w-3.5 h-3.5" />
               <span>Dispute / False</span>
             </button>
           </div>

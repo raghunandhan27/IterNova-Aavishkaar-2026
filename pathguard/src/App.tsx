@@ -9,6 +9,7 @@ import { ReportDrawer } from './components/Reporting/ReportDrawer';
 import { AuthModal } from './components/Auth/AuthModal';
 import { VerificationPromptModal } from './components/Verification/VerificationPromptModal';
 import { RerouteAlertModal } from './components/Driver/RerouteAlertModal';
+import { PrivacyShieldModal } from './components/Privacy/PrivacyShieldModal';
 import { useIncidents } from './hooks/useIncidents';
 import { useAuth } from './hooks/useAuth';
 import { calculateDynamicRoutes } from './lib/routing';
@@ -17,6 +18,7 @@ import type { Incident } from './types';
 export function App() {
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
   const [verifyingIncident, setVerifyingIncident] = useState<Incident | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number]>([12.9344, 77.6322]);
@@ -54,6 +56,7 @@ export function App() {
           onResetDemo={resetDemoData}
           user={user}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
+          onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)}
         />
 
         {/* Dynamic Route Viewports */}
@@ -155,6 +158,12 @@ export function App() {
             addIncident(newReport);
             setSelectedLocation(null);
           }}
+        />
+
+        {/* Passenger Privacy & Data Protection Safeguards Modal (Section 10) */}
+        <PrivacyShieldModal
+          isOpen={isPrivacyModalOpen}
+          onClose={() => setIsPrivacyModalOpen(false)}
         />
       </div>
     </BrowserRouter>

@@ -4,9 +4,11 @@ import { INITIAL_DEMO_INCIDENTS } from '../data/mockIncidents';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { evaluateIncidentTrustGrid } from '../lib/trustgrid';
 import { clusterIncidents } from '../lib/incidentClustering';
+import { purgeExpiredData } from '../lib/privacy';
 
 export function useIncidents() {
   const [incidents, setIncidents] = useState<Incident[]>(() => {
+    purgeExpiredData();
     const saved = localStorage.getItem('pathguard_incidents');
     return saved ? JSON.parse(saved) : INITIAL_DEMO_INCIDENTS;
   });

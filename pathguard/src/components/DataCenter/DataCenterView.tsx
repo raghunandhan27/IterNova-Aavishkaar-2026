@@ -297,6 +297,45 @@ export const DataCenterView: React.FC<DataCenterViewProps> = ({ incidents }) => 
         </div>
       </div>
 
+      {/* Passenger Privacy & Data Protection Pipeline Status (Section 10) */}
+      <div className="bg-gray-900 border border-emerald-500/30 p-4 rounded-2xl shadow-xl text-xs">
+        <div className="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
+          <div className="flex items-center space-x-2 text-emerald-400 font-bold">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Zero-Knowledge Telemetry Pipeline & Privacy Safeguards</span>
+          </div>
+          <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded font-mono">
+            GDPR & Privacy by Design Enforced
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-gray-300">
+          <div className="bg-gray-800/60 p-2.5 rounded-xl border border-gray-700/60">
+            <div className="text-[10px] text-gray-400 uppercase font-mono">1. Identifier Stripping</div>
+            <div className="text-emerald-400 font-bold mt-0.5">Zero PII Ingested</div>
+            <p className="text-[10px] text-gray-400 mt-1">IP addresses, emails, and device fingerprints dropped at edge API gateway.</p>
+          </div>
+
+          <div className="bg-gray-800/60 p-2.5 rounded-xl border border-gray-700/60">
+            <div className="text-[10px] text-gray-400 uppercase font-mono">2. Spatial Obfuscation</div>
+            <div className="text-cyan-400 font-bold mt-0.5">~110m Coarse Road Grid</div>
+            <p className="text-[10px] text-gray-400 mt-1">Millimetric GPS tracking snapped to road segment IDs to shield home locations.</p>
+          </div>
+
+          <div className="bg-gray-800/60 p-2.5 rounded-xl border border-gray-700/60">
+            <div className="text-[10px] text-gray-400 uppercase font-mono">3. Anti-Sybil Validation</div>
+            <div className="text-purple-400 font-bold mt-0.5">Ephemeral 24h Tokens</div>
+            <p className="text-[10px] text-gray-400 mt-1">One vote per anonymous session token per incident. Coordinated spam rejected.</p>
+          </div>
+
+          <div className="bg-gray-800/60 p-2.5 rounded-xl border border-gray-700/60">
+            <div className="text-[10px] text-gray-400 uppercase font-mono">4. Auto-Purge Policy</div>
+            <div className="text-amber-400 font-bold mt-0.5">24h Data Minimization</div>
+            <p className="text-[10px] text-gray-400 mt-1">Temporary verification caches deleted daily. Only aggregated safety records kept.</p>
+          </div>
+        </div>
+      </div>
+
       {/* Bottom Panel: Live Raw WebSocket Stream Terminal */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-2xl">
         <div className="p-3.5 bg-gray-950/80 border-b border-gray-800 flex items-center justify-between text-xs font-mono">
